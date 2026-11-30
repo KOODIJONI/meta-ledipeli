@@ -1,5 +1,6 @@
 # games/matrix_game/matrix_game.py
 from base_game.base_game import BaseGame, Gesture
+from enum import Enum
 import time
 
 class MatrixGame(BaseGame):
