@@ -18,7 +18,7 @@ class GameRpcHandlers:
             "simulate_input": self.set_input_simulation,
             "cycle_game": self.cycle_game,
             "pause_game": self.pause_game,
-            "matrix_brightness": self.set_matrix_brightness,
+            "set_brightness": self.set_matrix_brightness,
         }
 
         for method, handler in handlers.items():
