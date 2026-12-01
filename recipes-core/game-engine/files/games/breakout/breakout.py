@@ -12,6 +12,8 @@ class BreakoutGame(BaseGame):
             tracker=tracker
         )
         self.rows, self.cols = get_matrix_size(self.config)
+        self.player = Player(startpos=((self.cols // 2) - 4 , self.rows - 5))
+        self.ball = Ball(startpos=((self.cols // 2), self.rows - 6))
         self.player_x = None
         self.player_y = None
         self.player_gesture = Gesture.UNKNOWN
@@ -22,8 +24,8 @@ class BreakoutGame(BaseGame):
 
         if pos is not None:
             norm_x, norm_y = pos
-            self.player_x = int(norm_x * (self.cols - 1))
-            self.player_y = int(norm_y * (self.rows - 1))
+            player_x = min(int(norm_x * (self.cols - 1)), self.cols - self.player.length - 1)
+            self.player.move_x(player_x)
 
         self.gesture = gest
     
@@ -31,12 +33,44 @@ class BreakoutGame(BaseGame):
         pass
     
     def render(self):
-        if self.player_x is not None and self.player_y is not None:
-            self.draw_line(0,0, self.cols-1, self.rows-1, 0, 255, 0)
-            self.draw_line(self.player_x-5, self.player_y, self.player_x+5, self.player_y, 155, 255, 0)
+        self.player.draw(self)
+        self.ball.draw(self)
 
 class Player():
-    def __init__(self):
-        self.x = 0
-        self.y = 0
-        self.length = 6
+    def __init__(self, startpos):
+        self.x = startpos[0]
+        self.y = startpos[1]
+        self.length = 7
+        self.r = 0
+        self.g = 255
+        self.b = 177
+
+    def move_x(self, pos_x):
+        self.x = pos_x
+
+    def get_bounds(self):
+        return self.x, self.y, self.x + self.length, self.y
+    
+    def draw(self, game):
+        x1, y1, x2, y2 = self.get_bounds()
+        game.fill_rect(x1, y1, x2, y2, self.r, self.g, self.b)
+
+class Ball():
+    def __init__(self, startpos):
+        self.x = startpos[0]
+        self.y = startpos[1]
+        self.radius = 0
+        self.r = 0
+        self.g = 255
+        self.b = 0
+
+    def move(self, dx, dy):
+        self.x += dx
+        self.y += dy
+
+    def get_bounds(self):
+        return self.x - self.radius, self.y - self.radius, self.x + self.radius, self.y + self.radius
+    
+    def draw(self, game):
+        x1, y1, x2, y2 = self.get_bounds()
+        game.fill_rect(x1, y1, x2, y2, self.r, self.g, self.b)
