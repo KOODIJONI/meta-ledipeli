@@ -337,7 +337,7 @@ int MatrixWriteColor(Matrix *m, uint8_t x, uint8_t y, const RgbColor *self)
     uint8_t b = gamma8[self->b];
 
     if (m->brightness == 255) {
-        m->colors[index] = (RgbColor){r, g, b};
+        m->colors[index] = (RgbColor){g, r, b};
         return OK;
     }
 

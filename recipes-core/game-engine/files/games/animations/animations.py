@@ -1,5 +1,7 @@
 import os
+import threading
 from base_game.base_game import BaseGame
+
 
 class Animations(BaseGame):
     def __init__(self, socket_path=None, config=None, mqtt_client=None, mqtt_broker=None, state_prefix: str = "game", tracker=None):
@@ -11,12 +13,14 @@ class Animations(BaseGame):
             state_prefix=state_prefix,
             tracker=tracker
         )
+        self._anim_lock = threading.Lock()
         print(f"[AnimationsGame] Initialized matrix grid size: {self.rows} rows x {self.cols} cols")
 
         engine_cfg = self.config.get("engine", {}) if isinstance(self.config, dict) else {}
         path = engine_cfg.get("animation_path", "/usr/bin/game-engine/assets/screensaver_1.bin")
         print(f"[AnimationsGame] Loading background animation: {path}")
         self.anim_player.set_animation_path(path)
+        self.init_animations()
 
     def handle_input(self, hand_state):
         """No hand tracking needed for a pure animation player."""
@@ -28,22 +32,68 @@ class Animations(BaseGame):
 
     def render(self):
         """Fetch the next video frame and stream it directly to the matrix."""
-        frame_bytes = self.anim_player.get_next_frame()
-        if frame_bytes and self.led_matrix is not None:
-            idx = 0
-            for y in range(self.rows):
-                for x in range(self.cols):
-                    g_val = frame_bytes[idx]
-                    r_val = frame_bytes[idx + 1]
-                    b_val = frame_bytes[idx + 2]
-                    self.set_led_pixel(x,y,g_val,r_val,b_val)
-                    idx += 3
+        if self.led_matrix is None or getattr(self, "anim_player", None) is None:
+            return
 
-    def stop(self):
-        """Clean up video capture resources cleanly on exit."""
-        if hasattr(self, "anim_player") and self.anim_player is not None:
-            try:
+        with self._anim_lock:
+            frame_bytes = self.anim_player.get_next_frame()
+
+        expected_len = self.rows * self.cols * 3
+        if not frame_bytes or len(frame_bytes) < expected_len:
+            return
+
+        idx = 0
+        for y in range(self.rows):
+            for x in range(self.cols):
+                r_val = frame_bytes[idx]
+                g_val = frame_bytes[idx + 1]
+                b_val = frame_bytes[idx + 2]
+                self.set_led_pixel(x, y, g_val, r_val, b_val)
+                idx += 3
+
+    def _cleanup(self):
+        with self._anim_lock:
+            if getattr(self, "anim_player", None) is not None:
                 self.anim_player.release()
-            except Exception:
-                pass
-        super().stop()
+        super()._cleanup()
+
+    def pause(self):
+        self.cycle_animation()
+
+    def init_animations(self):
+        """Load `.bin` animation file paths from `self.animations` directory or list."""
+        anim_source = getattr(self, "animations", None)
+        if anim_source is None:
+            engine_cfg = self.config.get("engine", {}) if isinstance(self.config, dict) else {}
+            anim_source = engine_cfg.get("animations_dir", "/usr/bin/game-engine/assets")
+
+        if isinstance(anim_source, str):
+            if os.path.isdir(anim_source):
+                self.animations = sorted(
+                    os.path.join(anim_source, f)
+                    for f in os.listdir(anim_source)
+                    if f.endswith(".bin") and os.path.isfile(os.path.join(anim_source, f))
+                )
+            else:
+                self.animations = []
+        elif isinstance(anim_source, (list, tuple)):
+            self.animations = [p for p in anim_source if isinstance(p, str) and p.endswith(".bin")]
+        else:
+            self.animations = []
+
+        self.current_anim_index = 0
+        if self.animations and getattr(self, "anim_player", None) is not None:
+            with self._anim_lock:
+                self.anim_player.set_animation_path(self.animations[self.current_anim_index])
+
+    def cycle_animation(self):
+        if not getattr(self, "animations", None):
+            self.init_animations()
+        if not self.animations or getattr(self, "anim_player", None) is None:
+            return
+
+        with self._anim_lock:
+            self.current_anim_index = (getattr(self, "current_anim_index", -1) + 1) % len(self.animations)
+            next_path = self.animations[self.current_anim_index]
+            print(f"[AnimationsGame] Switching animation to: {next_path}")
+            self.anim_player.set_animation_path(next_path)
