@@ -211,9 +211,17 @@ class space_invaders(BaseGame):
                 "size_y": self.player.size_y,
             },
             "state" : self.state,
+            "gesture_controls": {
+                Gesture.POINTING: "shoot",
+            },
+            "gpio_controls": {
+                "button_1": "previous game",
+                "button_2": "next game",
+                "button_3": "pause/resume",
+            },
         }
         self.publish_game_data_dump(publish_game_data_dump)
-                
+                    
 
 
 def draw(self, game):
