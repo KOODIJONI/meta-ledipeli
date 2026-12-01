@@ -86,6 +86,14 @@ class BaseGame:
             self.tracker = HandTrackerClient(socket_path=str(socket_path))
             
         self.running = True
+        self.publish_current_game()
+
+    def publish_current_game(self):
+        self.set_shared_state("current_game", self.__class__.__name__)
+
+    def publish_game_data_dump(self, data: dict):
+        self.set_shared_state(self.__class__.__name__, data)
+
     @property
     def mqtt(self):
         return self._mqtt_bridge.client
