@@ -6,7 +6,10 @@ from .enemyformation import EnemyFormation
 from .collisions import check_collisions
 from .projectile import Projectile
 from .count_down import Countdown
+
 from base_game.text_renderer import draw_text_centered
+from base_game.score_handler import save_high_score, get_high_score
+
 import time
 
 class space_invaders(BaseGame):
@@ -27,6 +30,8 @@ class space_invaders(BaseGame):
             state_prefix=state_prefix,
             tracker=tracker,
         )
+        self.game_name = "space_invaders"
+
     
         self.cursor_x = self.cols // 2
         self.cursor_y = self.rows // 2
@@ -54,6 +59,7 @@ class space_invaders(BaseGame):
         )
         self.enemy_bullets: list = []
         self.score = 0
+        self.high_score = get_high_score(self.game_name)
         self.countdown = Countdown(seconds=3.0, scale=3, color=(255, 220, 60))
         self._game_over_time = 0.0
         self._title_duration = 3.0
@@ -157,6 +163,7 @@ class space_invaders(BaseGame):
             
 
     def reset_game(self, start_countdown: bool = False) -> None:
+        save_high_score(self.game_name, self.score)
         self.score = 0
         self.lives = 3
         self.enemy_bullets = []
