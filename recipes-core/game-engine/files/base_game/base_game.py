@@ -258,7 +258,17 @@ class BaseGame:
                 self.led_matrix.draw_line(int(x1), int(y1), int(x2), int(y2), r, g, b)
             except Exception:
                 pass
-
+    def draw_box(self, x1, y1, x2, y2, r=255, g=255, b=255):
+        """Draw a rectangle outline via the C driver."""
+        if self.led_matrix is not None:
+            try:
+                self.led_matrix.draw_line(int(x1), int(y1), int(x2), int(y1), r, g, b)
+                self.led_matrix.draw_line(int(x2), int(y1), int(x2), int(y2), r, g, b)
+                self.led_matrix.draw_line(int(x2), int(y2), int(x1), int(y2), r, g, b)
+                self.led_matrix.draw_line(int(x1), int(y2), int(x1), int(y1), r, g, b)
+                
+            except Exception:
+                pass
     def set_led_pixel(self, x, y, r=255, g=255, b=255):
         """Write a single pixel via the C driver."""
         if self.led_matrix is not None:
