@@ -73,11 +73,7 @@ int MatrixToBuffer(const Matrix *m, Buffer *buffer) {
     for (size_t i = 0; i < pixel_count; i++) {
         RgbColor col = m->colors[i];
 
-        uint8_t scaled_r = (uint8_t)(((uint32_t)col.r * m->brightness) / 255);
-        uint8_t scaled_g = (uint8_t)(((uint32_t)col.g * m->brightness) / 255);
-        uint8_t scaled_b = (uint8_t)(((uint32_t)col.b * m->brightness) / 255);
-
-        uint8_t channels[3] = { scaled_g, scaled_r, scaled_b };
+        uint8_t channels[3] = { col.g, col.r, col.b };
 
         for (int c = 0; c < 3; c++) {
             uint8_t val = channels[c];
