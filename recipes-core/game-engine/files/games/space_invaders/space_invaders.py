@@ -81,6 +81,7 @@ class space_invaders(BaseGame):
             self.reset_game(start_countdown=True)
 
         self._prev_gesture = gesture
+
     def update(self):
 
         if self.state == "title":
@@ -88,6 +89,7 @@ class space_invaders(BaseGame):
                 self.countdown.start(3.0)
                 self.state = "countdown"
             return
+        
         if self.state == "game_over":
             return
 
@@ -98,7 +100,7 @@ class space_invaders(BaseGame):
 
         self.player.move_x(self.cursor_x)
         self.player.update_projectiles(0.0167, self.rows, self.cols)
-        self.formation.update(0.0167, on_enemy_shoot=self._spawn_enemy_bullet)
+        self.formation.update(0.0107, on_enemy_shoot=self._spawn_enemy_bullet)
 
         if self.formation.all_cleared:
             self.formation.spawn()
@@ -188,3 +190,11 @@ class space_invaders(BaseGame):
         draw_text_centered(self, "GAME", 3,  (255, 60, 60), scale=3)
         draw_text_centered(self, "OVER", 21, (255, 60, 60), scale=3)
         draw_text_centered(self, str(self.score), 40, (255, 220, 60)) 
+
+
+
+
+def draw(self, game):
+    x1,y1,x2,y2 = self.get_bounds()
+
+    game_instance = game.fill_rect(x1,x1)
