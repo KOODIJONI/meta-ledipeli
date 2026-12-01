@@ -29,7 +29,7 @@ class BreakoutGame(BaseGame):
 
         self.gesture = gest
     
-    def update(self):
+    def update(self,dt: float):
         pass
     
     def render(self):
