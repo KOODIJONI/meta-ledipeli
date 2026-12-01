@@ -82,7 +82,7 @@ class space_invaders(BaseGame):
 
         self._prev_gesture = gesture
 
-    def update(self):
+    def update(self,dt: float):
 
         if self.state == "title":
             if time.monotonic() - self._title_start >= self._title_duration:

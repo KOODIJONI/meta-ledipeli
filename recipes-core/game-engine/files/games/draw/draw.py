@@ -119,7 +119,7 @@ class Draw(BaseGame):
         self.prev_gesture = gest
         self.player_gesture = gest
 
-    def update(self):
+    def update(self,dt: float):
         if self.state == "title":
             if time.monotonic() - self._title_start >= self._title_duration:
                 self.state = "draw"

@@ -258,7 +258,17 @@ class BaseGame:
                 self.led_matrix.draw_line(int(x1), int(y1), int(x2), int(y2), r, g, b)
             except Exception:
                 pass
-
+    def draw_box(self, x1, y1, x2, y2, r=255, g=255, b=255):
+        """Draw a rectangle outline via the C driver."""
+        if self.led_matrix is not None:
+            try:
+                self.led_matrix.draw_line(int(x1), int(y1), int(x2), int(y1), r, g, b)
+                self.led_matrix.draw_line(int(x2), int(y1), int(x2), int(y2), r, g, b)
+                self.led_matrix.draw_line(int(x2), int(y2), int(x1), int(y2), r, g, b)
+                self.led_matrix.draw_line(int(x1), int(y2), int(x1), int(y1), r, g, b)
+                
+            except Exception:
+                pass
     def set_led_pixel(self, x, y, r=255, g=255, b=255):
         """Write a single pixel via the C driver."""
         if self.led_matrix is not None:
@@ -285,7 +295,7 @@ class BaseGame:
         """Override this in child games to process hand gestures/coordinates."""
         raise NotImplementedError("Child games must implement handle_input()")
 
-    def update(self):
+    def update(self, delta_time: float):
         """Override this for game logic updates per tick."""
         pass
 
@@ -309,7 +319,11 @@ class BaseGame:
                 input_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
-                self.update()
+
+                delta_time = self.get_delta_time()
+
+                self.update(delta_time)
+
                 update_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
@@ -405,6 +419,14 @@ class BaseGame:
         self._mqtt_bridge.stop()
         print("[BASE] Game cleaned up.")
 
+    def get_delta_time(self) -> float:
+        if not hasattr(self, "_last_delta_time"):
+            self._last_delta_time = time.monotonic()
+            return 0.0
 
+        now = time.monotonic()
+        dt = now - self._last_delta_time
+        self._last_delta_time = now
+        return dt
     def pause():
         pass
