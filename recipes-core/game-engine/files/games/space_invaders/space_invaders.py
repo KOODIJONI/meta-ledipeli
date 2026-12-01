@@ -127,7 +127,7 @@ class space_invaders(BaseGame):
             enemy_projectiles=self.enemy_bullets,
             on_player_hit=self._on_player_hit,
         )
-
+        self.publish_game_state()
     def _spawn_enemy_bullet(self, x: float, y: float) -> None:
 
         self.enemy_bullets.append(
@@ -190,15 +190,30 @@ class space_invaders(BaseGame):
 
     def _render_game_name(self):
         draw_text_centered(self, "SPACE", 3,  (255, 60, 60), scale=2)
-        draw_text_centered(self, "INVADERS", 21, (255, 60, 60), scale=1)
-        draw_text_centered(self, str(self.score), 40, (255, 220, 60)) 
+        draw_text_centered(self, "INVADERS", 15, (255, 60, 60), scale=1)
+        draw_text_centered(self, "HIGHSCORE", 34, (255, 220, 60), scale=1)
+        draw_text_centered(self, str(get_high_score(self.game_name)), 41, (255, 220, 60))
 
     def _render_game_over(self):
         draw_text_centered(self, "GAME", 3,  (255, 60, 60), scale=3)
         draw_text_centered(self, "OVER", 21, (255, 60, 60), scale=3)
         draw_text_centered(self, str(self.score), 40, (255, 220, 60)) 
 
-
+    def publish_game_state(self):
+        publish_game_data_dump = {
+            "score": self.score,
+            "high_score": self.high_score,
+            "lives": self.lives,
+            "player": {
+                "x": self.player.x,
+                "y": self.player.y,
+                "size_x": self.player.size_x,
+                "size_y": self.player.size_y,
+            },
+            "state" : self.state,
+        }
+        self.publish_game_data_dump(publish_game_data_dump)
+                
 
 
 def draw(self, game):
