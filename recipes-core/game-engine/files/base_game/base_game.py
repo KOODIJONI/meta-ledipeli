@@ -295,7 +295,7 @@ class BaseGame:
         """Override this in child games to process hand gestures/coordinates."""
         raise NotImplementedError("Child games must implement handle_input()")
 
-    def update(self):
+    def update(self, delta_time: float):
         """Override this for game logic updates per tick."""
         pass
 
@@ -319,7 +319,11 @@ class BaseGame:
                 input_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
-                self.update()
+
+                delta_time = self.get_delta_time()
+
+                self.update(delta_time)
+
                 update_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
@@ -415,6 +419,14 @@ class BaseGame:
         self._mqtt_bridge.stop()
         print("[BASE] Game cleaned up.")
 
+    def get_delta_time(self) -> float:
+        if not hasattr(self, "_last_delta_time"):
+            self._last_delta_time = time.monotonic()
+            return 0.0
 
+        now = time.monotonic()
+        dt = now - self._last_delta_time
+        self._last_delta_time = now
+        return dt
     def pause():
         pass
