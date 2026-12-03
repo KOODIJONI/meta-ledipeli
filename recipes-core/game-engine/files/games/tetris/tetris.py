@@ -1,6 +1,8 @@
 # games/tetris/tetris.py
 from base_game.base_game import BaseGame, Gesture
-from config import get_matrix_size
+from base_game.text_renderer import draw_text_centered
+from base_game.text_renderer import draw_text
+from config import get_matrix_size 
 from .tetromino import Tetromino
 from .board import Board
 import random as rand
@@ -17,14 +19,19 @@ class Tetris(BaseGame):
         )
         super().__init__(config=config, mqtt_client=mqtt_client)
         self.score = 0
+        self.linesCleared = 0
+        self.level = 1
+        self.game_name = "tetris"
         self.gameTick = 0
-        self.gameState = "running"
+        self.clearTime = 0
+        self.startClear = False
+        self.gameState = "start"
         config = config or {}
         engine_config = config.get("engine", {})
         tetris_config = config.get("tetris", {})
 
         self.scale = 2
-        self.offsetX=5
+        self.offsetX=7
         self.offsetY=0
 
         self.board = Board(10,20)
@@ -50,7 +57,7 @@ class Tetris(BaseGame):
         self.cursorX = 0
         self.cursorY = 0
         self.playerGesture = Gesture.UNKNOWN
-        self.gestCallClosed = True
+        self.gestCallPointing = True
         self.gestCallThumbsUp = True
         self.rows, self.cols = get_matrix_size(self.config)
         self.dropIntervalMs = int(tetris_config.get("drop_interval_ms", 700))
@@ -74,48 +81,95 @@ class Tetris(BaseGame):
     
     def update(self):
         """Tetris-specific physics/drop logic per frame."""
-        if self.gameState == "running":
+        if self.gameState == "start":
+            if self.playerGesture == Gesture.VICTORY:
+                self.gameState = "running"
+                self.score = 0
+                self.linesCleared = 0
+                self.level = 1
+        if self.gameState == "over":
+            pass
+        if self.gameState == "running" and not self.startClear:
             self.gameTick += 1
-            if self.playerGesture != Gesture.CLOSED:
-                self.gestCallClosed = True
-            if self.playerGesture != Gesture.THUMBS_UP:
-                self.gestCallThumbsUp = True
-            if self.playerGesture == Gesture.CLOSED and self.gestCallClosed:
-                self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
-                self.gestCallClosed = False
-            if self.playerGesture == Gesture.THUMBS_UP and self.gestCallThumbsUp:
-                self.quickFall(self.tetromino,self.board,1)
-                self.gestCallThumbsUp = False
+            self.gestureHandler()
             if self.gameTick % 2 == 0:
                 self.tetromino.moveX(self.board, self.cursorX-1,self.scale,self.offsetX)
-            if self.gameTick % (10) == 0:
-                self.fall(self.tetromino,self.board,1)
+            if self.gameTick % 10 == 0:
+                self.drop(self.tetromino,self.board,1)
+        elif self.startClear:
+            self.clearHandler(self.board)
 
-    def fall(self, tetromino, board, dY):
+    def gestureHandler(self):
+        if self.playerGesture != Gesture.POINTING:
+            self.gestCallPointing = True
+        if self.playerGesture != Gesture.THUMBS_UP:
+            self.gestCallThumbsUp = True
+
+        if self.playerGesture == Gesture.POINTING and self.gestCallPointing:
+            self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
+            self.gestCallPointing = False
+        if self.playerGesture == Gesture.THUMBS_UP and self.gestCallThumbsUp:
+            self.hardDrop(self.tetromino,self.board,1)
+            self.gestCallThumbsUp = False
+
+    def scoreHandler(self, score = 0,mult=1):
+        self.score += score*mult*self.level
+
+    def clearHandler(self, board):
+        self.clearTime += 1
+        if self.clearTime > 20:
+            self.clearTime = 0
+            lines = board.clearRow()
+            self.scoreHandler(100,lines)
+            self.linesCleared += lines
+            self.startClear = False
+
+    def drop(self, tetromino, board, dY):
         if not tetromino.moveY(board, dY):
-            if tetromino.lockToGrid(board):
-                board.clearRow()
-                self.index = self.nextIndex
-                tetromino.currentPiece = tetromino.pieceList[self.index]
-                self.nextIndex = self.newIndex()
-                tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
-                return False
-            else:
-                self.gameState == "game_over"
+            tetromino.lockToGrid(board)
+            if not tetromino.spawnPiece(board):
+                self.gameState = "over"     
+            if board.highlightRow():
+                self.startClear = True
+            self.index = self.nextIndex
+            tetromino.currentPiece = tetromino.pieceList[self.index]
+            self.nextIndex = self.newIndex()
+            tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
+            return False 
         return True
 
-    def quickFall(self, tetromino, board, dY):
+    def hardDrop(self, tetromino, board, dY):
+        mult = 0
         for y in range(self.board.rows):
-            if not self.fall(tetromino,board,dY):
+            mult += 1
+            if not self.drop(tetromino,board,dY):
                 break
-
+        self.scoreHandler(10,mult)
     def render(self):
         """Draw Tetris grid (terminal or GUI framework)."""
-        self.renderBorder(self.board)
-        self.board.render(self)
-        self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
-        self.tetromino.render(self,self.tetromino.nextPiece,12,1,self.colorIndex[self.nextIndex+1])
-        self.set_led_pixel(self.cursorX,self.cursorY)
+        if self.gameState == "start":
+            self.drawGameStart()
+        if self.gameState == "over":
+            self.board.render(self)
+            self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
+            self.drawGameOver()
+
+        if self.gameState == "running":
+            draw_text_centered(self,str(self.score),42)
+            draw_text(self,"L:"+str(self.level),36,10)
+            self.renderBorder(self.board)
+            self.board.render(self)
+            self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
+            self.tetromino.render(self,self.tetromino.nextPiece,12,1,self.colorIndex[self.nextIndex+1])
+            self.set_led_pixel(self.cursorX,self.cursorY)
+
+    def drawGameStart(self):
+        draw_text_centered(self,"TETRIS",8, (0,255,0), scale=2)
+        draw_text_centered(self,"V to start", 30, (0,255,0), scale=1)
+        
+
+    def drawGameOver(self):
+        draw_text_centered(self,"GAME OVER",10, (255,255,255), scale=1)
 
     def renderBorder(self,board):
         self.fill_rect(self.offsetX*self.scale-1,self.offsetY*self.scale,(board.cols+self.offsetX)*self.scale,(board.rows+self.offsetY)*self.scale)
@@ -130,7 +184,7 @@ class Colors():
         self.CYAN = (0,255,255)
         self.YELLOW = (255,255,0)
         self.PURPLE = (255,0,255)
-        self.ORANGE = (255,150,0)
+        self.ORANGE = (255,200,0)
         self.WHITE = (255,255,255)
-        
 
+        
