@@ -3,22 +3,36 @@ class Board():
         self.cols = cols
         self.rows = rows
         self.grid = self.initBoard()
+        self.fullRows = []
 
     def initBoard(self):
         grid = [[0 for x in range(self.cols)] for y in range(self.rows)]
         return grid
 
-    def clearRow(self):
+    def highlightRow(self):
         for y in range(self.rows):
-            full = True
+            fullRow = True
             for x in range(self.cols):
                 if self.grid[y][x] == 0:
-                    full = False
-            if full:
-                for rY in range(y, 0, -1):
-                    for rX in range(self.cols):
-                        self.grid[rY][rX] = self.grid[rY-1][rX]
+                    fullRow = False
+            if fullRow:
+                self.fullRows.append(y)
+        if self.fullRows:
+            for y in self.fullRows:
+                for x in range(self.cols):
+                    self.grid[y][x] = 8
+            return True
+        else:
+            return False
 
+    def clearRow(self):
+        lines = len(self.fullRows)
+        for y in self.fullRows:
+            for rY in range(y, 0, -1):
+                for x in range(self.cols):
+                    self.grid[rY][x] = self.grid[rY-1][x]
+        self.fullRows.clear()
+        return lines
     def render(self, game):
             if game.scale != 1:
                 grid = [[val for val in row for _ in range(game.scale)] for row in self.grid for _ in range(game.scale)]

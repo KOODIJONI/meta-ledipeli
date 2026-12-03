@@ -1,7 +1,9 @@
 class Tetromino():
     def __init__(self):
-        self.positionX = 5
-        self.positionY = 0
+        self.startX = 5
+        self.startY = 0
+        self.positionX = self.startX
+        self.positionY = self.startY
         self.pieceList = self.initList()
         self.nextPiece = None
         self.currentPiece = None
@@ -56,19 +58,22 @@ class Tetromino():
                         return False
         return True
 
-    def lockToGrid(self, board):
-            xl,yl = self.getLength(self.currentPiece)
-            for px in range(xl):
-                for py in range(yl):
-                    if self.positionY + py >= 0:
-                        if self.positionX+px < board.cols and self.positionY+py < board.rows:
-                            if self.currentPiece[py][px] != 0:
-                                board.grid[self.positionY+py][self.positionX+px] = self.currentPiece[py][px]
-                    else:
-                        return False
-            self.positionX = 4
-            self.positionY = -1
+    def spawnPiece(self, board):
+        if self.canFit(self.currentPiece, board, self.startX, self.startY):
+            self.positionX = self.startX
+            self.positionY = self.startY
             return True
+        else:
+            return False
+
+    def lockToGrid(self, board):
+            lx,ly = self.getLength(self.currentPiece)
+            for px in range(lx):
+                for py in range(ly):
+                    if self.positionX+px < board.cols and self.positionY+py < board.rows:
+                        if self.currentPiece[py][px] != 0:
+                            board.grid[self.positionY+py][self.positionX+px] = self.currentPiece[py][px]
+        
 
     def moveX(self, board, cX, scale = 1, offsetX = 0):
         dX = 0
