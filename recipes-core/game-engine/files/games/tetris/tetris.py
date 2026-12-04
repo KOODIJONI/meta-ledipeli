@@ -83,7 +83,7 @@ class Tetris(BaseGame):
 
         self.playerGesture = gest
     
-    def update(self):
+    def update(self,dt: float):
         """Tetris-specific physics/drop logic per frame."""
         if self.gameState == "start":
             if self.playerGesture == Gesture.VICTORY:
