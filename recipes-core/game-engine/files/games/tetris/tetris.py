@@ -21,13 +21,13 @@ class Tetris(BaseGame):
         self.score = 0
         self.linesCleared = 0
         self.level = 1
-        self.lineGoal = 10
+        self.lineGoal = 1
         self.levelCap = 15
         self.game_name = "tetris"
-        self.gameTick = 0
-        self.dropTick = 0
-        self.speed = 1/30
+        self.moveTime = 0
+        self.dropTime = 0
         self.clearTime = 0
+        self.gameOverWaitTime = 0
         self.startClear = False
         self.gameState = "start"
         config = config or {}
@@ -87,24 +87,40 @@ class Tetris(BaseGame):
         """Tetris-specific physics/drop logic per frame."""
         if self.gameState == "start":
             if self.playerGesture == Gesture.VICTORY:
+                self.initGame(self.tetromino, self.board)
                 self.gameState = "running"
-                self.score = 0
-                self.linesCleared = 0
-                self.level = 1
+                
         if self.gameState == "over":
-            pass
+            self.gameOverWait(dt)
         if self.gameState == "running" and not self.startClear:
-            self.gameTick += 1
-            self.dropTick += self.speedCurve(self.level)
+            self.moveTime += 1*dt
+            self.dropTime += (1*dt)/self.speedCurve(self.level)
             self.fixedGoalLevelHandler()
             self.gestureHandler()
-            if self.gameTick % 2 == 0:
+            if self.moveTime > 0.05:
+                self.moveTime = 0
                 self.tetromino.moveX(self.board, self.cursorX-1,self.scale,self.offsetX)
-            if self.dropTick > 1:
-                self.dropTick = 0
+            if self.dropTime > 1:
+                self.dropTime = 0
                 self.drop(self.tetromino,self.board,1)
         elif self.startClear:
-            self.clearHandler(self.board)
+            self.clearHandler(self.board, dt)
+
+    def initGame(self, tetromino, board):
+        self.score = 0
+        self.linesCleared = 0
+        self.level = 1
+        board.grid = board.initBoard()
+        self.index = self.nextIndex
+        tetromino.currentPiece = tetromino.pieceList[self.index]
+        self.nextIndex = self.newIndex()
+        tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
+
+    def gameOverWait(self,dt):
+        self.gameOverWaitTime += 1*dt
+        if self.gameOverWaitTime > 8:
+            self.gameOverWaitTime = 0
+            self.gameState = "start"
 
     def gestureHandler(self):
         if self.playerGesture != Gesture.POINTING:
@@ -120,8 +136,7 @@ class Tetris(BaseGame):
             self.gestCallThumbsUp = False
 
     def speedCurve(self,level):
-            """Speed curve used in many tetris games"""
-            return self.speed/(0.8-((level-1)*0.007))**(level-1)
+            return (0.85-((level-1)*0.007))**(level-1)
     
     def scoreHandler(self, score = 0,mult=1):
         self.score += score*mult*self.level
@@ -130,9 +145,9 @@ class Tetris(BaseGame):
         if self.linesCleared >= self.lineGoal*self.level and self.level < self.levelCap:
             self.level += 1
 
-    def clearHandler(self, board):
-        self.clearTime += 1
-        if self.clearTime > 20:
+    def clearHandler(self, board, dt):
+        self.clearTime += 1 * dt
+        if self.clearTime > 0.5:
             self.clearTime = 0
             lines = board.clearRow()
             self.scoreHandler(100,lines)
@@ -160,6 +175,7 @@ class Tetris(BaseGame):
             if not self.drop(tetromino,board,dY):
                 break
         self.scoreHandler(10,mult)
+
     def render(self):
         """Draw Tetris grid (terminal or GUI framework)."""
         if self.gameState == "start":
@@ -187,7 +203,8 @@ class Tetris(BaseGame):
         draw_text(self,":"+str(self.level),36,16)
 
     def drawGameOver(self):
-        draw_text_centered(self,"GAME OVER",10, (255,255,255), scale=1)
+        draw_text_centered(self,"GAME OVER", 12, scale=1)
+        draw_text_centered(self,str(self.score), 42, scale=1)
 
     def renderBorder(self,board):
         self.fill_rect(self.offsetX*self.scale-1,self.offsetY*self.scale,(board.cols+self.offsetX)*self.scale,(board.rows+self.offsetY)*self.scale)
