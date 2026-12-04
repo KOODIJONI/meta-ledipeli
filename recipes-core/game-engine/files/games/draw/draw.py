@@ -76,8 +76,8 @@ class Draw(BaseGame):
         idx = 0
         for y in range(self.rows):
             for x in range(self.cols):
-                r = frame_bytes[idx]
-                g = frame_bytes[idx + 1]
+                g = frame_bytes[idx]
+                r = frame_bytes[idx + 1]
                 b = frame_bytes[idx + 2]
                 idx += 3
                 if r or g or b:
@@ -119,7 +119,7 @@ class Draw(BaseGame):
         self.prev_gesture = gest
         self.player_gesture = gest
 
-    def update(self):
+    def update(self,dt: float):
         if self.state == "title":
             if time.monotonic() - self._title_start >= self._title_duration:
                 self.state = "draw"

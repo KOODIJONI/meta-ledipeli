@@ -109,7 +109,6 @@ class EnemyFormation:
             for enemy in living:
                 enemy.move(dx, 0.0)
 
-        # Optional periodic shot from a random living enemy
         if callable(on_enemy_shoot):
             self._fire_timer -= dt
             if self._fire_timer <= 0.0:
