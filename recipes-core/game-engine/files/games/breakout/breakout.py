@@ -42,7 +42,7 @@ class BreakoutGame(BaseGame):
     def get_score(self):
         pass
     
-    def update(self):
+    def update(self, dt):
         if not self.ball.is_launched:
             self.ball.follow_player(self.player)
             return
