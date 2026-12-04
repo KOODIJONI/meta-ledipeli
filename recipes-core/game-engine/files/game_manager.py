@@ -361,11 +361,14 @@ class GameManager:
             return None
 
         next_pin = int(gpio_cfg.get("next_pin", 4))
-        prev_pin = int(gpio_cfg.get("prev_pin", 17))
+        prev_pin = int(gpio_cfg.get("prev_pin", 27))
+        pause_pin = int(gpio_cfg.get("pause_pin", 17))
 
-        buttons = ButtonListener([prev_pin, next_pin], consumer="game-manager")
+
+        buttons = ButtonListener([prev_pin, next_pin, pause_pin], consumer="game-manager")
         buttons.on(next_pin, lambda pin: self.next_game())
         buttons.on(prev_pin, lambda pin: self.previous_game())
+        buttons.on(pause_pin, lambda pin: self.toggle_pause())
         return buttons
     
     def set_matrix_brightness(self, brightness: float) -> float:
