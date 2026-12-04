@@ -5,20 +5,27 @@ class Ball():
         self.r = 0
         self.g = 255
         self.b = 0
+        self.dx = 0
+        self.dy = 0
+        self.is_launched = False
 
     def follow_player(self, player):
-        self.x = player.x + (player.length // 2)
-        self.y = player.y - 1
+        self.x = float(player.x + (player.length // 2))
+        self.y = float(player.y - 1)
 
     def launch(self):
-        pass
+        if not self.is_launched:
+            self.dx = 0.5   # Slight diagonal launch angle
+            self.dy = -1.0
+            self.is_launched = True
 
-    def move(self, dx, dy):
-        self.x += dx
-        self.y += dy
+    def move(self):
+        self.x += self.dx
+        self.y += self.dy
 
     def get_bounds(self):
-        return self.x , self.y , self.x, self.y
+        ix, iy = round(self.x), round(self.y)
+        return ix, iy, ix, iy
     
     def draw(self, game):
         x1, y1, x2, y2 = self.get_bounds()
