@@ -26,7 +26,7 @@ class Animations(BaseGame):
         """No hand tracking needed for a pure animation player."""
         pass
 
-    def update(self):
+    def update(self,dt: float):
         """No per-tick game logic needed."""
         pass
 
