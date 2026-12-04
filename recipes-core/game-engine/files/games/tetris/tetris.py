@@ -21,8 +21,12 @@ class Tetris(BaseGame):
         self.score = 0
         self.linesCleared = 0
         self.level = 1
+        self.lineGoal = 10
+        self.levelCap = 15
         self.game_name = "tetris"
         self.gameTick = 0
+        self.dropTick = 0
+        self.speed = 1/30
         self.clearTime = 0
         self.startClear = False
         self.gameState = "start"
@@ -91,10 +95,13 @@ class Tetris(BaseGame):
             pass
         if self.gameState == "running" and not self.startClear:
             self.gameTick += 1
+            self.dropTick += self.speedCurve(self.level)
+            self.fixedGoalLevelHandler()
             self.gestureHandler()
             if self.gameTick % 2 == 0:
                 self.tetromino.moveX(self.board, self.cursorX-1,self.scale,self.offsetX)
-            if self.gameTick % 10 == 0:
+            if self.dropTick > 1:
+                self.dropTick = 0
                 self.drop(self.tetromino,self.board,1)
         elif self.startClear:
             self.clearHandler(self.board)
@@ -112,8 +119,16 @@ class Tetris(BaseGame):
             self.hardDrop(self.tetromino,self.board,1)
             self.gestCallThumbsUp = False
 
+    def speedCurve(self,level):
+            """Speed curve used in many tetris games"""
+            return self.speed/(0.8-((level-1)*0.007))**(level-1)
+    
     def scoreHandler(self, score = 0,mult=1):
         self.score += score*mult*self.level
+
+    def fixedGoalLevelHandler(self):
+        if self.linesCleared >= self.lineGoal*self.level and self.level < self.levelCap:
+            self.level += 1
 
     def clearHandler(self, board):
         self.clearTime += 1
@@ -156,7 +171,7 @@ class Tetris(BaseGame):
 
         if self.gameState == "running":
             draw_text_centered(self,str(self.score),42)
-            draw_text(self,"L:"+str(self.level),36,10)
+            self.drawLevel()
             self.renderBorder(self.board)
             self.board.render(self)
             self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
@@ -166,7 +181,10 @@ class Tetris(BaseGame):
     def drawGameStart(self):
         draw_text_centered(self,"TETRIS",8, (0,255,0), scale=2)
         draw_text_centered(self,"V to start", 30, (0,255,0), scale=1)
-        
+
+    def drawLevel(self):
+        draw_text(self,"lvl",36,10)
+        draw_text(self,":"+str(self.level),36,16)
 
     def drawGameOver(self):
         draw_text_centered(self,"GAME OVER",10, (255,255,255), scale=1)
