@@ -48,7 +48,8 @@ class space_invaders(BaseGame):
         self.color_idx = 0
         self._prev_gesture = Gesture.UNKNOWN
         self.player = Player((32,40),(4,2))
-        self.lives = 3
+        self.max_lives = 3
+        self.lives = self.max_lives
         self.count_down = True
 
         self.formation = EnemyFormation(
@@ -97,6 +98,7 @@ class space_invaders(BaseGame):
             return
         
         if self.state == "game_over":
+            self.publish_game_state()
             return
 
         if self.state == "countdown":
@@ -112,6 +114,7 @@ class space_invaders(BaseGame):
             self.formation.spawn()
 
         if self.formation.has_reached_row(self.player.y):
+            self.publish_game_state()
             self._trigger_game_over()          # was reset_game(...)
             return
 
@@ -165,7 +168,7 @@ class space_invaders(BaseGame):
     def reset_game(self, start_countdown: bool = False) -> None:
         save_high_score(self.game_name, self.score)
         self.score = 0
-        self.lives = 3
+        self.lives = self.max_lives
         self.enemy_bullets = []
         self.player.x = max(0, min(self.cols // 2, self.cols - 1 - self.player.size_x))
         for proj in self.player.pool:
@@ -204,15 +207,15 @@ class space_invaders(BaseGame):
             "score": self.score,
             "high_score": self.high_score,
             "lives": self.lives,
+            "max_lives": self.max_lives,
             "player": {
                 "x": self.player.x,
                 "y": self.player.y,
-                "size_x": self.player.size_x,
-                "size_y": self.player.size_y,
+                "gesture": self._prev_gesture.name,
             },
             "state" : self.state,
             "gesture_controls": {
-                Gesture.POINTING: "shoot",
+                Gesture.POINTING.name: "shoot",
             },
             "gpio_controls": {
                 "button_1": "previous game",
