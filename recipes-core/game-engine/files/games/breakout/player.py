@@ -3,9 +3,9 @@ class Player:
         self.x = startpos[0]
         self.y = startpos[1]
         self.length = 5
-        self.r = 0
-        self.g = 255
-        self.b = 177
+        self.r = 255
+        self.g = 0
+        self.b = 0
         self.health = 3
 
     def move_x(self, pos_x):
@@ -14,7 +14,7 @@ class Player:
     def render_player_health(self, game):
         start_x = 2
         y1 = 42
-        spacing = 6  # 5px heart width + 1px gap
+        spacing = 6
 
         for i in range(self.health):
             x1 = start_x + (i * spacing)
@@ -23,7 +23,7 @@ class Player:
     def draw_heart(self, x, y, game):
 
         # Base heart shape
-        game.fill_rect(x, y, x + 4, y + 4, 247, 133, 177)
+        game.fill_rect(x, y, x + 4, y + 4, 133, 247, 177)
 
         # Left side cutouts
         game.set_led_pixel(x, y, 0, 0, 0)

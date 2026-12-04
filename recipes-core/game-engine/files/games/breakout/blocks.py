@@ -11,7 +11,6 @@ class Block:
         self.alive = True
 
     def get_bounds(self):
-        # Subtract 1 because game.fill_rect uses inclusive end coordinates
         return self.x, self.y, self.x + self.width - 1, self.y + self.height - 1
 
     def draw(self, game):
