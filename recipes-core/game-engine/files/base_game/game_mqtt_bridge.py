@@ -155,7 +155,7 @@ class GameMqttBridge:
     def set_shared_state(self, key: str, value: Any):
         self.shared_state[key] = value
         if self.client is not None:
-            self.client.publish_state(f"{self.state_prefix}/{key}", value)
+            self.client.publish_state(f"{self.state_prefix}/{key}", value, retain=True)
         return value
 
     def get_shared_state(self, key: str, default: Any = None):
