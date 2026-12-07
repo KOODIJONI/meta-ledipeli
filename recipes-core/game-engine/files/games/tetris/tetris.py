@@ -20,7 +20,6 @@ class Tetris(BaseGame):
         super().__init__(config=config, mqtt_client=mqtt_client)
         self.score = 0
         self.linesCleared = 0
-        self.level = 1
         self.lineGoal = 1
         self.levelCap = 15
         self.game_name = "tetris"
@@ -64,8 +63,9 @@ class Tetris(BaseGame):
         self.gestCallPointing = True
         self.gestCallThumbsUp = True
         self.rows, self.cols = get_matrix_size(self.config)
-        self.dropIntervalMs = int(tetris_config.get("drop_interval_ms", 700))
-
+        self.dropInterval = float(tetris_config.get("drop_interval", 1))
+        self.level = int(tetris_config.get("start_level", 1)) 
+        
     def newIndex(self):
         newIndex = rand.randint(0,6)
         while newIndex == self.index:
@@ -94,7 +94,7 @@ class Tetris(BaseGame):
             self.gameOverWait(dt)
         if self.gameState == "running" and not self.startClear:
             self.moveTime += 1*dt
-            self.dropTime += (1*dt)/self.speedCurve(self.level)
+            self.dropTime += (self.dropInterval*dt)/self.speedCurve(self.level)
             self.fixedGoalLevelHandler()
             self.gestureHandler()
             if self.moveTime > 0.05:

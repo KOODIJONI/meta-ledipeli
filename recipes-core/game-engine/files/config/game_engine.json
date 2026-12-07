@@ -17,7 +17,7 @@
 
     "tetris": {
         "start_level": 1,
-        "drop_interval_ms": 700
+        "drop_interval": 1
     },
     "debug": {
         "log_level": "info",
