@@ -2,6 +2,8 @@
 from base_game.base_game import BaseGame, Gesture
 from base_game.text_renderer import draw_text_centered
 from base_game.text_renderer import draw_text
+from base_game.score_handler import save_high_score, get_high_score
+
 from config import get_matrix_size 
 from .tetromino import Tetromino
 from .board import Board
@@ -20,7 +22,7 @@ class Tetris(BaseGame):
         super().__init__(config=config, mqtt_client=mqtt_client)
         self.score = 0
         self.linesCleared = 0
-        self.lineGoal = 1
+        self.lineGoal = 10
         self.levelCap = 15
         self.game_name = "tetris"
         self.moveTime = 0
@@ -91,6 +93,7 @@ class Tetris(BaseGame):
                 self.gameState = "running"
                 
         if self.gameState == "over":
+            save_high_score(self.game_name, self.score)
             self.gameOverWait(dt)
         if self.gameState == "running" and not self.startClear:
             self.moveTime += 1*dt
@@ -115,6 +118,7 @@ class Tetris(BaseGame):
         tetromino.currentPiece = tetromino.pieceList[self.index]
         self.nextIndex = self.newIndex()
         tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
+        self.publish_game_state()
 
     def gameOverWait(self,dt):
         self.gameOverWaitTime += 1*dt
@@ -140,6 +144,7 @@ class Tetris(BaseGame):
     
     def scoreHandler(self, score = 0,mult=1):
         self.score += score*mult*self.level
+        self.publish_game_state()
 
     def fixedGoalLevelHandler(self):
         if self.linesCleared >= self.lineGoal*self.level and self.level < self.levelCap:
@@ -165,6 +170,7 @@ class Tetris(BaseGame):
             tetromino.currentPiece = tetromino.pieceList[self.index]
             self.nextIndex = self.newIndex()
             tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
+            self.publish_game_state()
             return False 
         return True
 
@@ -175,6 +181,15 @@ class Tetris(BaseGame):
             if not self.drop(tetromino,board,dY):
                 break
         self.scoreHandler(10,mult)
+
+    def publish_game_state(self):
+        publish_game_data_dump = {
+            "score": self.score,
+            "level": self.level,
+            "highscore": get_high_score(self.game_name),
+            "nextPiece": self.tetromino.nextPiece
+        }
+        self.publish_game_data_dump(publish_game_data_dump)
 
     def render(self):
         """Draw Tetris grid (terminal or GUI framework)."""
@@ -195,8 +210,8 @@ class Tetris(BaseGame):
             self.set_led_pixel(self.cursorX,self.cursorY)
 
     def drawGameStart(self):
-        draw_text_centered(self,"TETRIS",8, (0,255,0), scale=2)
-        draw_text_centered(self,"V to start", 30, (0,255,0), scale=1)
+        draw_text_centered(self,"TETRIS",8, self.colors.GREEN, scale=2)
+        draw_text_centered(self,"V to start", 30, self.colors.GREEN, scale=1)
 
     def drawLevel(self):
         draw_text(self,"lvl",36,10)
@@ -213,13 +228,13 @@ class Tetris(BaseGame):
 class Colors():
     def __init__(self):
         self.NONE = (0,0,0)
-        self.RED = (255,0,0)
-        self.GREEN = (0,255,0)
+        self.RED = (0,255,0)
+        self.GREEN = (255,0,0)
         self.BLUE = (0,0,255)
-        self.CYAN = (0,255,255)
+        self.CYAN = (255,0,255)
         self.YELLOW = (255,255,0)
-        self.PURPLE = (255,0,255)
-        self.ORANGE = (255,200,0)
+        self.PURPLE = (0,255,255)
+        self.ORANGE = (200,255,0)
         self.WHITE = (255,255,255)
 
         
