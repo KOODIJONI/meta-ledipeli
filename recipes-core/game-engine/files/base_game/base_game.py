@@ -84,7 +84,8 @@ class BaseGame:
             if socket_path is None:
                 socket_path = get_hand_tracker_socket(self.config)
             self.tracker = HandTrackerClient(socket_path=str(socket_path))
-            
+        self.base_game_pause = False
+
         self.running = True
         self.publish_current_game()
 
@@ -315,7 +316,17 @@ class BaseGame:
     def render(self):
         """Override this to draw the game screen."""
         pass
+    def render_pause_icon(self):
+        """Render a small pause icon on the corner of the LED matrix."""
+        if self.led_matrix is None:
+            return
 
+        try:
+            self.led_matrix.draw_line(self.cols - 4, 1, self.cols - 4, 3, 255, 255, 255)
+            self.led_matrix.draw_line(self.cols - 2, 1, self.cols - 2, 3, 255, 255, 255)
+        except Exception:
+            pass
+ 
     def run(self, fps=60):
         """Main game loop shared across all games."""
         print("[BASE] Starting game loop... Press Ctrl+C to exit.")
@@ -334,8 +345,9 @@ class BaseGame:
                 t0 = time.monotonic()
 
                 delta_time = self.get_delta_time()
+                if not self.base_game_pause:
+                    self.update(delta_time)
 
-                self.update(delta_time)
                 self.publish_game_state()
 
                 update_time = time.monotonic() - t0
@@ -343,6 +355,8 @@ class BaseGame:
                 t0 = time.monotonic()
                 self.clear_led_matrix()
                 self.render()
+                if self.base_game_pause:
+                    self.render_pause_icon()
                 render_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
@@ -442,5 +456,7 @@ class BaseGame:
         dt = now - self._last_delta_time
         self._last_delta_time = now
         return dt
-    def pause():
+    
+    def pause(self):
+        self.base_game_pause = True
         pass
