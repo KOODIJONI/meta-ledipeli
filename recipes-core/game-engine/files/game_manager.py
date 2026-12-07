@@ -51,7 +51,9 @@ class GameManager:
 
         socket_path = get_hand_tracker_socket(self.config)
         print(f"[MAIN] Initializing central HandTrackerClient at {socket_path}...")
-        self.shared_tracker = HandTrackerClient(socket_path=str(socket_path))
+        debug_cfg = self.config.get("debug", {}) if isinstance(self.config, dict) else {}
+        print_hand_input = bool(debug_cfg.get("print_input", False) or debug_cfg.get("debug", False))
+        self.shared_tracker = HandTrackerClient(socket_path=str(socket_path), debug=print_hand_input)
 
         self.game = None
         self.current_game_name = None
