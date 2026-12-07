@@ -48,7 +48,7 @@ class BreakoutGame(BaseGame):
 
         dt = min(dt, 0.05)
         self.ball.move(dt)
-
+        
         # Left and right wall bounce
         if self.ball.x < 0:
             self.ball.x = -self.ball.x
@@ -66,7 +66,7 @@ class BreakoutGame(BaseGame):
 
         # Paddle bounce (only when ball is moving downward)
         px1, py1, px2, py2 = self.player.get_bounds()
-        if self.ball.dy > 0 and by == py1 - 1 and px1 <= bx <= px2:
+        if self.ball.dy > 0 and px1 <= bx <= px2 and py1-1 <= by <= py2:
             self.ball.dy = -abs(self.ball.dy)
             self.ball.y = float(py1 - 1)
 
@@ -74,6 +74,34 @@ class BreakoutGame(BaseGame):
             hit_offset = (bx - paddle_center) / (self.player.length / 2.0)
             self.ball.dx = max(-1.2, min(1.2, hit_offset * 1.1))
 
+        # Block bounce
+        for block in self.blocks:
+            if block.alive:
+                rx1, ry1, rx2, ry2 = block.get_bounds()
+                # Ball moving up
+                if self.ball.dy < 0 and rx1 <= bx <= rx2 and ry1 <= by <= ry2+1:
+                    self.ball.dy = abs(self.ball.dy)
+                    self.ball.y = float(ry2+1)
+                    block.alive = False
+                # Ball moving down
+                elif self.ball.dy > 0 and rx1 <= bx <= rx2 and ry1-1 <= by <= ry2:
+                    self.ball.dy = -abs(self.ball.dy)
+                    self.ball.y = float(ry1-1)
+                    block.alive = False
+                # Ball moving left
+                elif self.ball.dx < 0 and rx1 <= bx <= rx2+1 and ry1 <= by <= ry2:
+                    self.ball.dx = abs(self.ball.dx)
+                    self.ball.x = float(rx2+1)
+                    block.alive = False 
+                # Ball moving right
+                elif self.ball.dx > 0 and rx1-1 <= bx <= rx2 and ry1 <= by <= ry2:
+                    self.ball.dx = -abs(self.ball.dx)
+                    self.ball.x = float(rx1-1)
+                    block.alive = False
+                #Block broke
+                if not block.alive:
+                    self.score += 10
+                
         # Missed ball (fell off bottom)
         if by >= self.rows:
             self.ball.is_launched = False
@@ -132,7 +160,8 @@ class BreakoutGame(BaseGame):
             return
 
         for block in self.blocks:
-            block.draw(self)
+            if block.alive:
+                block.draw(self)
         self.ball.draw(self)
         self.render_score()
         self.player.draw(self)
@@ -151,7 +180,7 @@ class BreakoutGame(BaseGame):
             (255, 255, 0),   # Yellow
             (0, 240, 0),     # Green
             (0, 0, 255),     # Blue
-            (75, 0, 130)     # Indigo
+            (255, 0, 255)    # Purple
         ]
 
         for row in range(num_rows):
