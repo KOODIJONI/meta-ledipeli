@@ -23,6 +23,7 @@ class BreakoutGame(BaseGame):
         self.player_x = None
         self.player_y = None
         self.score = 0
+        self.combo = 0
         self.game_name = "Breakout"
         self.game_state = 1  # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
         self.gesture = Gesture.UNKNOWN
@@ -102,14 +103,19 @@ class BreakoutGame(BaseGame):
                     block.alive = False
                 #Block broke
                 if not block.alive:
-                    self.score += 10
+                    self.score += 10 + self.combo
+                    self.combo += 5
                     self.publish_game_state()
+
+        if not self.check_block_state():
+            self.game_state = 4
                 
         # Missed ball (fell off bottom)
         if by >= self.rows:
             self.ball.is_launched = False
             self.ball.follow_player(self.player)
             self.player.health -= 1
+            self.combo = 0
             if self.player.health <= 0:
                 self.game_state = 4
             else:
@@ -132,10 +138,18 @@ class BreakoutGame(BaseGame):
                 self.reset_game()
             self.publish_game_state()
 
+    def check_block_state(self):
+        # check all block if they are still alive or broken
+        for block in self.blocks:
+            if block.alive:
+                return True
+        return False
+            
     def publish_game_state(self):
         publish_game_data_dump = {
             "score": self.score,
             "highscore": get_high_score(self.game_name),
+            "combo": self.combo,
             "lives": self.player.health,
             "state": self.game_state
         }
@@ -190,10 +204,10 @@ class BreakoutGame(BaseGame):
         num_rows = 6
 
         row_colors = [
-            (255, 50, 50),   # Red
-            (255, 165, 0),   # Orange
+            (50, 255, 50),   # Red
+            (165, 255, 0),   # Orange
             (255, 255, 0),   # Yellow
-            (0, 240, 0),     # Green
+            (240, 0, 0),     # Green
             (0, 0, 255),     # Blue
             (255, 0, 255)    # Cyan
         ]
