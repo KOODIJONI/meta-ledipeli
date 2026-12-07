@@ -30,4 +30,4 @@ class Ball():
     
     def draw(self, game):
         x1, y1, x2, y2 = self.get_bounds()
-        game.fill_rect(x1, y1, x2, y2, self.r, self.g, self.b)
+        game.fill_rect(x1//1, y1//1, x2//1, y2//1, self.r, self.g, self.b)
