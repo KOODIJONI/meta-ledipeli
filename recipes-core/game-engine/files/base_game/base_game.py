@@ -94,6 +94,11 @@ class BaseGame:
     def publish_game_data_dump(self, data: dict):
         self.set_shared_state(self.__class__.__name__, data)
 
+    def publish_game_state(self):
+        self.publish_game_data_dump({
+            "state": getattr(self, "state", "running"),
+        })
+
     @property
     def mqtt(self):
         return self._mqtt_bridge.client
@@ -331,6 +336,7 @@ class BaseGame:
                 delta_time = self.get_delta_time()
 
                 self.update(delta_time)
+                self.publish_game_state()
 
                 update_time = time.monotonic() - t0
 
