@@ -1,6 +1,7 @@
 from base_game.base_game import BaseGame, Gesture
 from config import get_matrix_size
 from base_game.text_renderer import draw_text_centered
+import colorsys
 import time
 
 DRAW_ANIM_PATH = "/bin/game-engine/assets/draw.bin"
@@ -38,23 +39,18 @@ class Draw(BaseGame):
         self.prev_gesture = Gesture.UNKNOWN
         self.player_gesture = Gesture.UNKNOWN
 
-        self.palette = [
-            (255, 0, 0),
-            (0, 255, 0),
-            (0, 0, 255),
-            (255, 255, 0),
-            (255, 0, 255),
-            (0, 255, 255),
-        ]
-        self.color_index = 0
-        self.color = self.palette[self.color_index]
-
         self._title_duration = 9.0
         self._title_start = 0.0
         self._title_anim_fps = 15.0
         self._last_title_frame_time = 0.0
         self._current_title_frame = None
         self._restored_default_anim = False
+
+        self.color_index = 0
+        self.color = (255, 0, 0)
+
+        self._gradient_x = self.cols - 1
+        self._color_selector_y = 0
 
         self._show_title()
 
@@ -112,9 +108,10 @@ class Draw(BaseGame):
             self.prev_player_x = None
             self.prev_player_y = None
 
-        if gest == Gesture.VICTORY and self.prev_gesture != Gesture.VICTORY:
-            self.color_index = (self.color_index + 1) % len(self.palette)
-            self.color = self.palette[self.color_index]
+        if gest == Gesture.VICTORY:
+            if self.player_y is not None:
+                self.color = self._gradient_color(self.player_y)
+                self._color_selector_y = min(max(self.player_y, 0), self.rows - 1)
 
         self.prev_gesture = gest
         self.player_gesture = gest
@@ -164,8 +161,13 @@ class Draw(BaseGame):
 
 
     def render_selected_color(self):
-        self.fill_rect(self.canvas_width-6,0,self.canvas_width,6,self.color[0],self.color[1],self.color[2])
+        for y in range(self.rows):
+            r, g, b = self._gradient_color(y)
+            self.set_led_pixel(self.cols - 1, y, r, g, b)
 
+        selector_x = max(0, self.cols - 2)
+        selector_y = min(max(self._color_selector_y, 0), self.rows - 1)
+        self.set_led_pixel(selector_x, selector_y, 255, 255, 255)
 
     def _render_game_name(self):
         draw_text_centered(self, "Canvas",20,  (160, 160, 160), scale=2)
@@ -201,3 +203,42 @@ class Draw(BaseGame):
             self.set_led_pixel(self.player_x, self.player_y, 255, 255, 255) 
     def pause(self):
         self.canvas = [[None for _ in range(self.canvas_width)] for _ in range(self.canvas_height)]
+
+    def publish_game_state(self):
+        painted_pixels = sum(
+            1
+            for row in self.canvas
+            for pixel in row
+            if pixel is not None
+        )
+
+        self.publish_game_data_dump({
+            "state": getattr(self, "state", "running"),
+            "painted_pixels": painted_pixels,
+            "player": {
+                "x": self.player_x,
+                "y": self.player_y,
+                "gesture": self.player_gesture.value,
+            },
+              "gesture_controls": {
+                Gesture.CLOSED.name: "draw",
+                Gesture.VICTORY.name: "change color",
+                },
+            "color": {
+                "r": self.color[0],
+                "g": self.color[1],
+                "b": self.color[2],
+                "index": self.color_index,
+            },
+            "gpio_controls": {
+                "button_1": "previous game",
+                "button_2": "next game",
+                "button_3": "clear canvas",
+            },
+        })
+
+    def _gradient_color(self, y: int) -> tuple[int, int, int]:
+        max_y = max(1, self.rows - 1)
+        hue = min(max(int(y) / max_y, 0.0), 1.0)
+        r, g, b = colorsys.hsv_to_rgb(hue, 1.0, 1.0)
+        return (int(r * 255), int(g * 255), int(b * 255))

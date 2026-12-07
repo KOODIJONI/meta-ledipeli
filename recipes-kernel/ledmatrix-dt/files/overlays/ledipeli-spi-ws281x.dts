@@ -5,12 +5,14 @@
     compatible = "brcm,bcm2712";
 
     fragment@0 {
-        target = <&spi0>;
+        target-path = "/axi/pcie@120000/rp1/spi@5c000";
 
         __overlay__ {
             status = "okay";
             #address-cells = <1>;
             #size-cells = <0>;
+            pinctrl-names = "default";
+            pinctrl-0 = <&ledmatrix_spi3_pins>;
 
             ledmatrix0: ledmatrix@0 {
                 compatible = "joni,ledmatrix-channel";
@@ -39,69 +41,80 @@
             };
         };
     };
-fragment@2 {
-    target-path = "/axi/pcie@120000/rp1/spi@64000";
 
-    __overlay__ {
-        status = "okay";
-        #address-cells = <1>;
-        #size-cells = <0>;
+    fragment@2 {
+        target-path = "/axi/pcie@120000/rp1/spi@64000";
 
-        ledmatrix2: ledmatrix@0 {
-            compatible = "joni,ledmatrix-channel";
-            reg = <0>;
-            joni,channel = <2>;
-            spi-max-frequency = <6400000>;
+        __overlay__ {
             status = "okay";
-        };
-    };
-};
+            #address-cells = <1>;
+            #size-cells = <0>;
 
-fragment@7 {
-    target = <&rp1_gpio>;
-
-    __overlay__ {
-        ledmatrix_spi1_pins: ledmatrix-spi1-pins {
-            spi1-other-pins {
-                function = "spi1";
-                pins = "gpio19", "gpio21";
-                bias-disable;
-            };
-
-            spi1-mosi-pin {
-                function = "spi1";
-                pins = "gpio20";
-                bias-pull-down;
-            };
-        };
-
-        ledmatrix_spi5_pins: ledmatrix-spi5-pins {
-            spi5-pins {
-                function = "spi5";
-                pins = "gpio13", "gpio14", "gpio15";
-                bias-disable;
+            ledmatrix2: ledmatrix@0 {
+                compatible = "joni,ledmatrix-channel";
+                reg = <0>;
+                joni,channel = <2>;
+                spi-max-frequency = <6400000>;
+                status = "okay";
             };
         };
     };
-};
 
-fragment@4 {
-    target-path = "/axi/pcie@120000/rp1/spi@54000";
+    fragment@7 {
+        target = <&rp1_gpio>;
 
-    __overlay__ {
-        pinctrl-names = "default";
-        pinctrl-0 = <&ledmatrix_spi1_pins>;
+        __overlay__ {
+            ledmatrix_spi3_pins: ledmatrix-spi3-pins {
+
+                spi3-mosi-pin {
+                    function = "spi3";
+                    pins = "gpio6";
+                    bias-pull-down;
+                };
+            };
+
+            ledmatrix_spi1_pins: ledmatrix-spi1-pins {
+                spi1-other-pins {
+                    function = "spi1";
+                    pins = "gpio19", "gpio21";
+                    bias-disable;
+                };
+
+                spi1-mosi-pin {
+                    function = "spi1";
+                    pins = "gpio20";
+                    bias-pull-down;
+                };
+            };
+
+            ledmatrix_spi5_pins: ledmatrix-spi5-pins {
+                spi5-pins {
+                    function = "spi5";
+                    pins = "gpio13", "gpio14", "gpio15";
+                    bias-disable;
+                };
+            };
+        };
     };
-};
 
-fragment@5 {
-    target-path = "/axi/pcie@120000/rp1/spi@64000";
+    fragment@4 {
+        target-path = "/axi/pcie@120000/rp1/spi@54000";
 
-    __overlay__ {
-        pinctrl-names = "default";
-        pinctrl-0 = <&ledmatrix_spi5_pins>;
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&ledmatrix_spi1_pins>;
+        };
     };
-};
+
+    fragment@5 {
+        target-path = "/axi/pcie@120000/rp1/spi@64000";
+
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&ledmatrix_spi5_pins>;
+        };
+    };
+
     fragment@6 {
         target-path = "/axi/pcie@120000/rp1/spi@50000/spidev@0";
 
