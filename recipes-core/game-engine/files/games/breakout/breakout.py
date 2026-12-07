@@ -1,5 +1,7 @@
 from base_game.base_game import BaseGame, Gesture
 from base_game.text_renderer import draw_text_centered, draw_text
+from base_game.score_handler import save_high_score, get_high_score
+
 from config import get_matrix_size
 from .player import Player
 from .ball import Ball
@@ -101,6 +103,7 @@ class BreakoutGame(BaseGame):
                 #Block broke
                 if not block.alive:
                     self.score += 10
+                    self.publish_game_state()
                 
         # Missed ball (fell off bottom)
         if by >= self.rows:
@@ -111,6 +114,7 @@ class BreakoutGame(BaseGame):
                 self.game_state = 4
             else:
                 self.game_state = 2  # Back to standby until player points again
+            self.publish_game_state()
 
     def check_game_state(self):
         # State 1 (start screen) or State 2 (ball waiting on paddle)
@@ -122,9 +126,20 @@ class BreakoutGame(BaseGame):
 
         # State 4 (game over) -> wait for pointing gesture to restart
         elif self.game_state == 4:
+            save_high_score(self.game_name,self.score)
             self.ball.follow_player(self.player)
             if self.gesture == Gesture.OPEN:
                 self.reset_game()
+            self.publish_game_state()
+
+    def publish_game_state(self):
+        publish_game_data_dump = {
+            "score": self.score,
+            "highscore": get_high_score(self.game_name),
+            "lives": self.player.health,
+            "state": self.game_state
+        }
+        self.publish_game_data_dump(publish_game_data_dump)
 
     def reset_game(self):
         self.player.health = 3
@@ -180,7 +195,7 @@ class BreakoutGame(BaseGame):
             (255, 255, 0),   # Yellow
             (0, 240, 0),     # Green
             (0, 0, 255),     # Blue
-            (255, 0, 255)    # Purple
+            (255, 0, 255)    # Cyan
         ]
 
         for row in range(num_rows):
