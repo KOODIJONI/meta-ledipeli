@@ -74,9 +74,13 @@ class space_invaders(BaseGame):
     def handle_input(self, hand_state):
         pos = self.get_hand_position(hand_state, index=0)
         if pos is not None:
+            print(f"[SpaceInvaders] Hand position: {pos}")  
             norm_x, norm_y = pos
             self.cursor_x = min(max(int(norm_x * self.cols), 0), self.cols - 1 - self.player.size_x)
             self.cursor_y = min(max(int(norm_y * self.rows), 0), self.rows - 1)
+            self.player.move_x(self.cursor_x)
+        else:
+            print("[SpaceInvaders] No hand detected.")
 
         gesture = self.get_hand_gesture(hand_state, index=0)
 
