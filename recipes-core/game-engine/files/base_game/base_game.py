@@ -458,5 +458,5 @@ class BaseGame:
         return dt
     
     def pause(self):
-        self.base_game_pause = True
+        self.base_game_pause = not self.base_game_pause
         pass
