@@ -31,7 +31,6 @@ class space_invaders(BaseGame):
             tracker=tracker,
         )
         self.game_name = "space_invaders"
-
     
         self.cursor_x = self.cols // 2
         self.cursor_y = self.rows // 2
