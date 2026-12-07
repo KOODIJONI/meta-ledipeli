@@ -1,5 +1,7 @@
 from base_game.base_game import BaseGame, Gesture
 from base_game.text_renderer import draw_text_centered, draw_text
+from base_game.score_handler import save_high_score, get_high_score
+
 from config import get_matrix_size
 from .player import Player
 from .ball import Ball
@@ -21,6 +23,7 @@ class BreakoutGame(BaseGame):
         self.player_x = None
         self.player_y = None
         self.score = 0
+        self.combo = 0
         self.game_name = "Breakout"
         self.game_state = 1  # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
         self.gesture = Gesture.UNKNOWN
@@ -100,17 +103,24 @@ class BreakoutGame(BaseGame):
                     block.alive = False
                 #Block broke
                 if not block.alive:
-                    self.score += 10
+                    self.score += 10 + self.combo
+                    self.combo += 5
+                    self.publish_game_state()
+
+        if not self.check_block_state():
+            self.game_state = 4
                 
         # Missed ball (fell off bottom)
         if by >= self.rows:
             self.ball.is_launched = False
             self.ball.follow_player(self.player)
             self.player.health -= 1
+            self.combo = 0
             if self.player.health <= 0:
                 self.game_state = 4
             else:
                 self.game_state = 2  # Back to standby until player points again
+            self.publish_game_state()
 
     def check_game_state(self):
         # State 1 (start screen) or State 2 (ball waiting on paddle)
@@ -122,9 +132,28 @@ class BreakoutGame(BaseGame):
 
         # State 4 (game over) -> wait for pointing gesture to restart
         elif self.game_state == 4:
+            save_high_score(self.game_name,self.score)
             self.ball.follow_player(self.player)
             if self.gesture == Gesture.OPEN:
                 self.reset_game()
+            self.publish_game_state()
+
+    def check_block_state(self):
+        # check all block if they are still alive or broken
+        for block in self.blocks:
+            if block.alive:
+                return True
+        return False
+            
+    def publish_game_state(self):
+        publish_game_data_dump = {
+            "score": self.score,
+            "highscore": get_high_score(self.game_name),
+            "combo": self.combo,
+            "lives": self.player.health,
+            "state": self.game_state
+        }
+        self.publish_game_data_dump(publish_game_data_dump)
 
     def reset_game(self):
         self.player.health = 3
@@ -175,12 +204,12 @@ class BreakoutGame(BaseGame):
         num_rows = 6
 
         row_colors = [
-            (255, 50, 50),   # Red
-            (255, 165, 0),   # Orange
+            (50, 255, 50),   # Red
+            (165, 255, 0),   # Orange
             (255, 255, 0),   # Yellow
-            (0, 240, 0),     # Green
+            (240, 0, 0),     # Green
             (0, 0, 255),     # Blue
-            (255, 0, 255)    # Purple
+            (255, 0, 255)    # Cyan
         ]
 
         for row in range(num_rows):
