@@ -1,6 +1,12 @@
 # games/tetris/tetris.py
 from base_game.base_game import BaseGame, Gesture
-from config import get_matrix_size
+from base_game.text_renderer import draw_text_centered
+from base_game.text_renderer import draw_text
+from base_game.score_handler import save_high_score, get_high_score
+
+from config import get_matrix_size 
+from .tetromino import Tetromino
+from .board import Board
 import random as rand
 
 class Tetris(BaseGame):
@@ -13,18 +19,28 @@ class Tetris(BaseGame):
             state_prefix=state_prefix,
             tracker=tracker
         )
-        super().__init__(config=config, mqtt_client=mqtt_client)
         self.score = 0
-        self.gameTick = 0
-        self.gameState = "running"
+        self.linesCleared = 0
+        self.lineGoal = 10
+        self.levelCap = 15
+        self.game_name = "tetris"
+        self.moveTime = 0
+        self.dropTime = 0
+        self.clearTime = 0
+        self.gameOverWaitTime = 0
+        self.startClear = False
+        self.gameState = "start"
         config = config or {}
         engine_config = config.get("engine", {})
         tetris_config = config.get("tetris", {})
+
         self.scale = 2
-        self.offsetX=5
+        self.offsetX=7
         self.offsetY=0
+
         self.board = Board(10,20)
-        self.tetromino = Tetromino(self.scale)
+        self.tetromino = Tetromino()
+
         self.colors = Colors()
         self.colorIndex = [
         self.colors.NONE,
@@ -38,21 +54,24 @@ class Tetris(BaseGame):
         self.colors.WHITE]
 
         rand.seed()
-        self.tetromino.updatePiece(rand.randint(0,6))
-        self.nextIndex = self.newIndex(self.tetromino)
+        self.index = rand.randint(0,6)
+        self.nextIndex = self.newIndex()
+        self.tetromino.currentPiece = self.tetromino.pieceList[self.index]
+        self.tetromino.nextPiece = self.tetromino.pieceList[self.nextIndex]
         self.cursorX = 0
         self.cursorY = 0
-        self.player_gesture = Gesture.UNKNOWN
-        self.gestCallClosed = True
+        self.playerGesture = Gesture.UNKNOWN
+        self.gestCallPointing = True
         self.gestCallThumbsUp = True
         self.rows, self.cols = get_matrix_size(self.config)
-        self.drop_interval_ms = int(tetris_config.get("drop_interval_ms", 700))
-
-    def newIndex(self, tetromino):
-        nextIndex = rand.randint(0,6)
-        while nextIndex == tetromino.index:
-            nextIndex = rand.randint(0,6)
-        return nextIndex
+        self.dropInterval = float(tetris_config.get("drop_interval", 1))
+        self.level = int(tetris_config.get("start_level", 1)) 
+        
+    def newIndex(self):
+        newIndex = rand.randint(0,6)
+        while newIndex == self.index:
+            newIndex = rand.randint(0,6)
+        return newIndex
 
     def handle_input(self, hand_state):
         pos = self.get_hand_position(hand_state,index=0)
@@ -63,234 +82,158 @@ class Tetris(BaseGame):
             self.cursorX = int(normX * (self.cols - 1))
             self.cursorY = int(normY * (self.rows - 1))
 
-        self.player_gesture = gest
+        self.playerGesture = gest
     
     def update(self,dt: float):
         """Tetris-specific physics/drop logic per frame."""
-        if self.gameState == "running":
-            self.gameTick += 1
-            if self.player_gesture != Gesture.CLOSED:
-                self.gestCallClosed = True
-            if self.player_gesture != Gesture.THUMBS_UP:
-                self.gestCallThumbsUp = True
-            if self.player_gesture == Gesture.CLOSED and self.gestCallClosed:
-                self.tetromino.currentPiece = self.tetromino.rotate(self.board)
-                self.gestCallClosed = False
-            if self.player_gesture == Gesture.THUMBS_UP and self.gestCallThumbsUp:
-                self.quickFall(self.tetromino,self.board,1)
-                self.gestCallThumbsUp = False
-            if self.gameTick % 2 == 0:
-                self.tetromino.moveX(self.board, self.cursorX-1,self.offsetX)
-            if self.gameTick % (10) == 0:
-                self.fall(self.tetromino,self.board,1)
+        if self.gameState == "start":
+            if self.playerGesture == Gesture.VICTORY:
+                self.initGame(self.tetromino, self.board)
+                self.gameState = "running"
+                
+        if self.gameState == "over":
+            save_high_score(self.game_name, self.score)
+            self.gameOverWait(dt)
+        if self.gameState == "running" and not self.startClear:
+            self.moveTime += 1*dt
+            self.dropTime += (self.dropInterval*dt)/self.speedCurve(self.level)
+            self.fixedGoalLevelHandler()
+            self.gestureHandler()
+            if self.moveTime > 0.05:
+                self.moveTime = 0
+                self.tetromino.moveX(self.board, self.cursorX-1,self.scale,self.offsetX)
+            if self.dropTime > 1:
+                self.dropTime = 0
+                self.drop(self.tetromino,self.board,1)
+        elif self.startClear:
+            self.clearHandler(self.board, dt)
 
-    def fall(self, tetromino, board, dY):
+    def initGame(self, tetromino, board):
+        self.score = 0
+        self.linesCleared = 0
+        self.level = 1
+        board.grid = board.initBoard()
+        self.index = self.nextIndex
+        tetromino.currentPiece = tetromino.pieceList[self.index]
+        self.nextIndex = self.newIndex()
+        tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
+        self.publish_game_state()
+
+    def gameOverWait(self,dt):
+        self.gameOverWaitTime += 1*dt
+        if self.gameOverWaitTime > 8:
+            self.gameOverWaitTime = 0
+            self.gameState = "start"
+
+    def gestureHandler(self):
+        if self.playerGesture != Gesture.POINTING:
+            self.gestCallPointing = True
+        if self.playerGesture != Gesture.THUMBS_UP:
+            self.gestCallThumbsUp = True
+
+        if self.playerGesture == Gesture.POINTING and self.gestCallPointing:
+            self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
+            self.gestCallPointing = False
+        if self.playerGesture == Gesture.THUMBS_UP and self.gestCallThumbsUp:
+            self.hardDrop(self.tetromino,self.board,1)
+            self.gestCallThumbsUp = False
+
+    def speedCurve(self,level):
+            return (0.85-((level-1)*0.007))**(level-1)
+    
+    def scoreHandler(self, score = 0,mult=1):
+        self.score += score*mult*self.level
+        self.publish_game_state()
+
+    def fixedGoalLevelHandler(self):
+        if self.linesCleared >= self.lineGoal*self.level and self.level < self.levelCap:
+            self.level += 1
+
+    def clearHandler(self, board, dt):
+        self.clearTime += 1 * dt
+        if self.clearTime > 0.5:
+            self.clearTime = 0
+            lines = board.clearRow()
+            self.scoreHandler(100,lines)
+            self.linesCleared += lines
+            self.startClear = False
+
+    def drop(self, tetromino, board, dY):
         if not tetromino.moveY(board, dY):
-            if tetromino.lockToGrid(board):
-                board.clearRow()
-                tetromino.updatePiece(self.nextIndex)
-                self.nextIndex = self.newIndex(tetromino)
-                return False
-            else:
-                self.gameState == "game_over"
+            tetromino.lockToGrid(board)
+            if not tetromino.spawnPiece(board):
+                self.gameState = "over"     
+            if board.highlightRow():
+                self.startClear = True
+            self.index = self.nextIndex
+            tetromino.currentPiece = tetromino.pieceList[self.index]
+            self.nextIndex = self.newIndex()
+            tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
+            self.publish_game_state()
+            return False 
         return True
 
-    def quickFall(self, tetromino, board, dY):
+    def hardDrop(self, tetromino, board, dY):
+        mult = 0
         for y in range(self.board.rows):
-            if not self.fall(tetromino,board,dY):
+            mult += 1
+            if not self.drop(tetromino,board,dY):
                 break
+        self.scoreHandler(10,mult)
+
+    def publish_game_state(self):
+        publish_game_data_dump = {
+            "score": self.score,
+            "level": self.level,
+            "highscore": get_high_score(self.game_name),
+            "nextPiece": self.tetromino.nextPiece
+        }
+        self.publish_game_data_dump(publish_game_data_dump)
 
     def render(self):
         """Draw Tetris grid (terminal or GUI framework)."""
-        self.renderBorder(self.board)
-        self.renderBoard(self.board)
-        self.renderTetromino(self.tetromino.positionX, self.tetromino.positionY, self.colorIndex[self.tetromino.index+1])
-        self.set_led_pixel(self.cursorX,self.cursorY)
+        if self.gameState == "start":
+            self.drawGameStart()
+        if self.gameState == "over":
+            self.board.render(self)
+            self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
+            self.drawGameOver()
 
-    def renderBoard(self, board):
-        if self.scale != 1:
-            grid = [[val for val in row for _ in range(self.scale)] for row in board.grid for _ in range(self.scale)]
-        else:
-            grid = board.grid
-        for x in range(board.cols*self.scale):
-            for y in range(board.rows*self.scale):
-                if grid[y][x] != 0:
-                    rgb = self.colorIndex[grid[y][x]]
-                    self.set_led_pixel(x+self.offsetX*self.scale,y+self.offsetY*self.scale,rgb[0],rgb[1],rgb[2])
+        if self.gameState == "running":
+            draw_text_centered(self,str(self.score),42)
+            self.drawLevel()
+            self.renderBorder(self.board)
+            self.board.render(self)
+            self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
+            self.tetromino.render(self,self.tetromino.nextPiece,12,1,self.colorIndex[self.nextIndex+1])
+            self.set_led_pixel(self.cursorX,self.cursorY)
+
+    def drawGameStart(self):
+        draw_text_centered(self,"TETRIS",8, self.colors.GREEN, scale=2)
+        draw_text_centered(self,"V to start", 30, self.colors.GREEN, scale=1)
+
+    def drawLevel(self):
+        draw_text(self,"lvl",36,10)
+        draw_text(self,":"+str(self.level),36,16)
+
+    def drawGameOver(self):
+        draw_text_centered(self,"GAME OVER", 12, scale=1)
+        draw_text_centered(self,str(self.score), 42, scale=1)
 
     def renderBorder(self,board):
         self.fill_rect(self.offsetX*self.scale-1,self.offsetY*self.scale,(board.cols+self.offsetX)*self.scale,(board.rows+self.offsetY)*self.scale)
         self.fill_rect(self.offsetX*self.scale,self.offsetY*self.scale,(board.cols+self.offsetX)*self.scale-1,(board.rows+self.offsetY)*self.scale-1,0,0,0)
 
-    def renderTetromino(self,cx,cy,color):
-        if self.scale != 1:
-            currentPiece = [[val for val in row for _ in range(self.scale)] for row in self.tetromino.currentPiece for _ in range(self.scale)]
-        else:
-            currentPiece = self.tetromino.currentPiece
-        xl, yl = self.tetromino.getLength()
-        for px in range(xl*self.scale):
-            for py in range(yl*self.scale):
-                if currentPiece[py][px] != 0:
-                    self.set_led_pixel(cx*self.scale+px+self.offsetX*self.scale,cy*self.scale+py+self.offsetY*self.scale,color[0], color[1], color[2])
-
-class Board():
-    def __init__(self,cols,rows):
-        self.cols = cols
-        self.rows = rows
-        self.grid = self.initBoard()
-
-    def initBoard(self):
-        grid = [[0 for x in range(self.cols)] for y in range(self.rows)]
-        return grid
-
-    def clearRow(self):
-        for y in range(self.rows):
-            full = True
-            for x in range(self.cols):
-                if self.grid[y][x] == 0:
-                    full = False
-            if full:
-                for rY in range(y, 0, -1):
-                    for rX in range(self.cols):
-                        self.grid[rY][rX] = self.grid[rY-1][rX]
-                    
-            
-        
-class Tetromino():
-    def __init__(self, scale):
-        self.index = 0
-        self.positionX = 5
-        self.positionY = 0
-        self.scale = scale
-        self.pieceList = self.initList()
-        self.currentPiece = self.pieceList[self.index]    
-        
-    def initList(self):
-        return [
-               [[0,0,0,0],
-                [1,1,1,1],
-                [0,0,0,0],
-                [0,0,0,0]],
-               [[0,2,2,0],
-                [0,2,2,0],
-                [0,0,0,0]],
-               [[0,3,0],
-                [3,3,3],
-                [0,0,0]],
-               [[4,0,0],
-                [4,4,4],
-                [0,0,0]],
-               [[0,0,5],
-                [5,5,5],
-                [0,0,0]],
-               [[0,6,6],
-                [6,6,0],
-                [0,0,0]],
-               [[7,7,0],
-                [0,7,7],
-                [0,0,0]]]
-
-    def getLength(self):
-        return len(self.currentPiece[0]), len(self.currentPiece)
-
-    def inBounds(self,piece,x,y,board):
-        xl,yl = self.getLength()
-        for px in range(xl):
-            for py in range(yl):
-                if piece[py][px] != 0:
-                    pixelX = x + px
-                    pixelY = y + py
-                    if (pixelX < 0 or pixelX > board.cols-1) or pixelY > board.rows-1: 
-                        return False
-                       
-        return True
-
-    def canFit(self, piece, board, x, y):
-        xl,yl = self.getLength()
-        for px in range(xl):
-            for py in range(yl):
-                if piece[py][px] != 0:
-                    pixelX = x + px
-                    pixelY = y + py
-                    if board.grid[pixelY][pixelX] != 0:
-                        return False
-        return True
-
-    def lockToGrid(self, board):
-            xl,yl = self.getLength()
-            for px in range(xl):
-                for py in range(yl):
-                    if self.positionY + py >= 0:
-                        if self.positionX+px < board.cols and self.positionY+py < board.rows:
-                            if self.currentPiece[py][px] != 0:
-                                board.grid[self.positionY+py][self.positionX+px] = self.currentPiece[py][px]
-                    else:
-                        return False
-            self.positionX = 4
-            self.positionY = -1
-            return True
-
-    def moveX(self, board, cX, offsetX):
-        dX = 0
-        if cX // (self.scale)-offsetX > self.positionX:
-            dX = 1
-        elif cX // (self.scale)-offsetX < self.positionX:
-            dX = -1
-        
-        newPosX = self.positionX + dX
-        if self.inBounds(self.currentPiece, newPosX,self.positionY, board):
-            if self.canFit(self.currentPiece, board, newPosX,self.positionY):
-                self.positionX = newPosX
-        
-
-    def moveY(self, board, dY):
-        newPosY = self.positionY + dY
-        if self.inBounds(self.currentPiece, self.positionX, newPosY, board):
-            if self.canFit(self.currentPiece, board, self.positionX,newPosY):
-                self.positionY = newPosY
-                return True
-        else:
-            return False
-
-    def rotate(self, board):
-        if self.index == 1:
-            return self.currentPiece
-        rotated = list(zip(*self.currentPiece[::-1]))
-        for px in range(0,3):
-            for py in range(0,3):
-                checkX = self.positionX + px
-                checkY = self.positionY + py
-                if self.inBounds(rotated, checkX, checkY, board):
-                    if self.canFit(rotated, board, checkX, checkY):
-                        self.positionX = checkX
-                        self.positionY = checkY
-                        return rotated
-        for px in range(-2,0):
-            for py in range(-2,0):
-                checkX = self.positionX + px
-                checkY = self.positionY + py
-                if self.inBounds(rotated, checkX, checkY, board):
-                    if self.canFit(rotated, board, checkX, checkY):
-                        self.positionX = checkX
-                        self.positionY = checkY
-                        return rotated
-                
-        return self.currentPiece
-
-    def updatePiece(self, index):
-        self.index = index % 7
-        self.currentPiece = self.pieceList[self.index]
-
 class Colors():
     def __init__(self):
         self.NONE = (0,0,0)
-        self.RED = (255,0,0)
-        self.GREEN = (0,255,0)
+        self.RED = (0,255,0)
+        self.GREEN = (255,0,0)
         self.BLUE = (0,0,255)
-        self.CYAN = (0,255,255)
+        self.CYAN = (255,0,255)
         self.YELLOW = (255,255,0)
-        self.PURPLE = (255,0,255)
-        self.ORANGE = (255,150,0)
+        self.PURPLE = (0,255,255)
+        self.ORANGE = (200,255,0)
         self.WHITE = (255,255,255)
-        
 
+        

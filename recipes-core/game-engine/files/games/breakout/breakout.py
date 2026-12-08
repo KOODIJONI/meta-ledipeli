@@ -1,5 +1,7 @@
 from base_game.base_game import BaseGame, Gesture
 from base_game.text_renderer import draw_text_centered, draw_text
+from base_game.score_handler import save_high_score, get_high_score
+
 from config import get_matrix_size
 from .player import Player
 from .ball import Ball
@@ -21,6 +23,7 @@ class BreakoutGame(BaseGame):
         self.player_x = None
         self.player_y = None
         self.score = 0
+        self.combo = 0
         self.game_name = "Breakout"
         self.game_state = 1                 # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
         self.gesture = Gesture.UNKNOWN
@@ -48,7 +51,7 @@ class BreakoutGame(BaseGame):
 
         dt = min(dt, 0.05)
         self.ball.move(dt)
-
+        
         # Left and right wall bounce
         if self.ball.x < 0:
             self.ball.x = -self.ball.x
@@ -66,7 +69,7 @@ class BreakoutGame(BaseGame):
 
         # Paddle bounce (only when ball is moving downward)
         px1, py1, px2, py2 = self.player.get_bounds()
-        if self.ball.dy > 0 and by == py1 - 1 and px1 <= bx <= px2:
+        if self.ball.dy > 0 and px1 <= bx <= px2 and py1-1 <= by <= py2:
             self.ball.dy = -abs(self.ball.dy)
             self.ball.y = float(py1 - 1)
 
@@ -74,17 +77,51 @@ class BreakoutGame(BaseGame):
             hit_offset = (bx - paddle_center) / (self.player.length / 2.0)
             self.ball.dx = max(-1.2, min(1.2, hit_offset * 1.1))
 
+        # Block bounce
+        for block in self.blocks:
+            if block.alive:
+                rx1, ry1, rx2, ry2 = block.get_bounds()
+                # Ball moving up
+                if self.ball.dy < 0 and rx1 <= bx <= rx2 and ry1 <= by <= ry2+1:
+                    self.ball.dy = abs(self.ball.dy)
+                    self.ball.y = float(ry2+1)
+                    block.alive = False
+                # Ball moving down
+                elif self.ball.dy > 0 and rx1 <= bx <= rx2 and ry1-1 <= by <= ry2:
+                    self.ball.dy = -abs(self.ball.dy)
+                    self.ball.y = float(ry1-1)
+                    block.alive = False
+                # Ball moving left
+                elif self.ball.dx < 0 and rx1 <= bx <= rx2+1 and ry1 <= by <= ry2:
+                    self.ball.dx = abs(self.ball.dx)
+                    self.ball.x = float(rx2+1)
+                    block.alive = False 
+                # Ball moving right
+                elif self.ball.dx > 0 and rx1-1 <= bx <= rx2 and ry1 <= by <= ry2:
+                    self.ball.dx = -abs(self.ball.dx)
+                    self.ball.x = float(rx1-1)
+                    block.alive = False
+                #Block broke
+                if not block.alive:
+                    self.score += 10 + self.combo
+                    self.combo += 5
+                    self.publish_game_state()
+
+        if not self.check_block_state():
+            self.game_state = 4
+                
         # Missed ball (fell off bottom)
         if by >= self.rows:
             self.ball.is_launched = False
             self.ball.follow_player(self.player)
             self.player.health -= 1
+            self.combo = 0
             if self.player.health <= 0:
                 self.game_state = 4
             else:
                 self.game_state = 2  # Back to standby until player points again
-    
-    # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
+            self.publish_game_state()
+
     def check_game_state(self):
         if self.game_state in (1,2):
             self.ball.follow_player(self.player)
@@ -93,9 +130,28 @@ class BreakoutGame(BaseGame):
                 self.game_state = 3
                 
         elif self.game_state == 4:
+            save_high_score(self.game_name,self.score)
             self.ball.follow_player(self.player)
             if self.gesture == Gesture.OPEN:
                 self.reset_game()
+            self.publish_game_state()
+
+    def check_block_state(self):
+        # check all block if they are still alive or broken
+        for block in self.blocks:
+            if block.alive:
+                return True
+        return False
+            
+    def publish_game_state(self):
+        publish_game_data_dump = {
+            "score": self.score,
+            "highscore": get_high_score(self.game_name),
+            "combo": self.combo,
+            "lives": self.player.health,
+            "state": self.game_state
+        }
+        self.publish_game_data_dump(publish_game_data_dump)
 
     def reset_game(self):
         self.player.health = 3
@@ -131,7 +187,8 @@ class BreakoutGame(BaseGame):
             return
 
         for block in self.blocks:
-            block.draw(self)
+            if block.alive:
+                block.draw(self)
         self.ball.draw(self)
         self.render_score()
         self.player.draw(self)
@@ -145,12 +202,12 @@ class BreakoutGame(BaseGame):
         num_rows = 6
 
         row_colors = [
-            (255, 50, 50),   # Red
-            (255, 165, 0),   # Orange
+            (50, 255, 50),   # Red
+            (165, 255, 0),   # Orange
             (255, 255, 0),   # Yellow
-            (0, 240, 0),     # Green
+            (240, 0, 0),     # Green
             (0, 0, 255),     # Blue
-            (75, 0, 130)     # Indigo
+            (255, 0, 255)    # Cyan
         ]
 
         for row in range(num_rows):

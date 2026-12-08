@@ -7,17 +7,21 @@ import queue
 import time
 
 class HandTrackerClient:
-    def __init__(self, socket_path="/tmp/hand_tracker.sock"):
+    def __init__(self, socket_path="/tmp/hand_tracker.sock", debug=False):
         """
         Initializes the background Unix Domain Socket listener for the hand tracker.
-        
+
         Args:
             socket_path (str): Path to the IPC Unix socket file.
+            debug (bool): Print every received JSON payload.
         """
         self.socket_path = socket_path
+        self.debug = bool(debug)
         self.data_queue = queue.Queue()
+        self._state_lock = threading.Lock()
+        self._latest_state = None
         self.running = True
-        
+
         # Start the background listener daemon thread
         self.thread = threading.Thread(target=self._listen_loop, daemon=True)
         self.thread.start()
@@ -47,22 +51,33 @@ class HandTrackerClient:
                         continue
 
                     with conn:
-                        buffer = ""
+                        conn.settimeout(1.0)
+                        buffer = b""
                         while self.running:
-                            data = conn.recv(4096)
+                            try:
+                                data = conn.recv(4096)
+                            except socket.timeout:
+                                continue
                             if not data:
                                 break
-                            buffer += data.decode("utf-8")
-                            while "\n" in buffer:
-                                line, buffer = buffer.split("\n", 1)
+
+                            buffer += data
+                            while b"\n" in buffer:
+                                line, buffer = buffer.split(b"\n", 1)
                                 if line.strip():
                                     try:
-                                        parsed = json.loads(line)
+                                        parsed = json.loads(line.decode("utf-8"))
+                                        with self._state_lock:
+                                            self._latest_state = parsed
                                         self.data_queue.put(parsed)
-                                    except json.JSONDecodeError:
-                                        pass
-            except Exception:
-                # Silently catch socket setup errors and retry
+                                        if self.debug:
+                                            print(f"[HAND] Received: {json.dumps(parsed, ensure_ascii=False)}")
+                                    except (UnicodeDecodeError, json.JSONDecodeError):
+                                        if self.debug:
+                                            print("[HAND] Ignored malformed payload")
+            except (OSError, ConnectionError) as exc:
+                if self.debug:
+                    print(f"[HAND] IPC listener error: {exc}")
                 time.sleep(0.5)
             finally:
                 server_sock.close()
@@ -76,16 +91,25 @@ class HandTrackerClient:
         """
         Non-blocking call to fetch the absolute newest hand tracking payload.
         Empties the queue so the game loop always consumes the most recent frame state.
-        
+
         Returns:
             dict or None: The parsed JSON payload containing hands, gestures, and coordinates.
         """
         latest = None
+        drained = 0
         while not self.data_queue.empty():
             try:
                 latest = self.data_queue.get_nowait()
+                drained += 1
             except queue.Empty:
                 break
+
+        if latest is None:
+            with self._state_lock:
+                latest = self._latest_state
+
+        if self.debug and drained:
+            print(f"[HAND] Polled {drained} queued payload(s); newest={latest!r}")
         return latest
 
     def stop(self):

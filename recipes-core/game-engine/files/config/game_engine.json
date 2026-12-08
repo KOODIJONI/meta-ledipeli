@@ -11,13 +11,13 @@
         "simulate": true
     },
     "startup": {
-        "initial_game": "test_game",
-        "available_games": ["test_game","animations","space_invaders", "draw"]  
+        "initial_game": "space_invaders",
+        "available_games": ["animations","space_invaders", "draw", "tetris", "breakout"]  
     },
 
     "tetris": {
         "start_level": 1,
-        "drop_interval_ms": 700
+        "drop_interval": 1
     },
     "debug": {
         "log_level": "info",
