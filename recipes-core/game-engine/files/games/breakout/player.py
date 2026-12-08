@@ -41,5 +41,5 @@ class Player:
 
     def draw(self, game):
         x1, y1, x2, y2 = self.get_bounds()
-        game.fill_rect(x1, y1, x2, y2, self.color(0), self.color(1), self.color(2))
+        game.fill_rect(x1, y1, x2, y2, self.color[0], self.color[1], self.color[2])
         self.render_player_health(game)
