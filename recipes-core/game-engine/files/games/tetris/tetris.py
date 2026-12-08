@@ -19,7 +19,6 @@ class Tetris(BaseGame):
             state_prefix=state_prefix,
             tracker=tracker
         )
-        super().__init__(config=config, mqtt_client=mqtt_client)
         self.game_name = "tetris"
         self.score = 0
         self.linesCleared = 0
