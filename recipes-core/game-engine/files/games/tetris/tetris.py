@@ -110,7 +110,7 @@ class Tetris(BaseGame):
             if self.dropTime > 1:
                 self.dropTime = 0
                 if self.drop(self.tetromino,self.board,1) and self.playerGesture == Gesture.THUMBS_UP:
-                    self.scoreHandler(10)
+                    self.scoreHandler(10,1)
         elif self.startClear:
             self.clearHandler(self.board)
 
@@ -145,10 +145,10 @@ class Tetris(BaseGame):
             self.softDrop = False
 
     def speedCurve(self,level):
-            return (0.85-((level-1)*0.007))**(level-1)
+            return (0.80-((level-1)*0.007))**(level-1)
     
-    def scoreHandler(self, score = 0,mult=1):
-        self.score += score*mult*self.level
+    def scoreHandler(self, score, level, mult=1):
+        self.score += score*mult*level
         self.publish_game_state()
 
     def fixedGoalLevelHandler(self):
@@ -160,7 +160,7 @@ class Tetris(BaseGame):
         if self.clearTime > 0.5:
             self.clearTime = 0
             lines = board.clearRow()
-            self.scoreHandler(100,lines)
+            self.scoreHandler(100,self.level,lines)
             self.linesCleared += lines
             self.startClear = False
 
@@ -189,7 +189,7 @@ class Tetris(BaseGame):
             mult += 1
             if not self.drop(tetromino,board,dY):
                 break
-        self.scoreHandler(10,mult)
+        self.scoreHandler(10, self.level, mult)
 
     def publish_game_state(self):
         publish_game_data_dump = {
