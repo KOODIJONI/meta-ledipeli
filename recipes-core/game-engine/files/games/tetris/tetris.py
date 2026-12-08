@@ -20,16 +20,18 @@ class Tetris(BaseGame):
             tracker=tracker
         )
         super().__init__(config=config, mqtt_client=mqtt_client)
+        self.game_name = "tetris"
         self.score = 0
         self.linesCleared = 0
         self.lineGoal = 10
         self.levelCap = 15
-        self.game_name = "tetris"
         self.moveTime = 0
         self.dropTime = 0
         self.clearTime = 0
+        self.lockWait = 1
         self.gameOverWaitTime = 0
         self.startClear = False
+        self.softDrop = False
         self.gameState = "start"
         config = config or {}
         engine_config = config.get("engine", {})
@@ -67,6 +69,7 @@ class Tetris(BaseGame):
         self.rows, self.cols = get_matrix_size(self.config)
         self.dropInterval = float(tetris_config.get("drop_interval", 1))
         self.level = int(tetris_config.get("start_level", 1)) 
+        self.dt = 0
         
     def newIndex(self):
         newIndex = rand.randint(0,6)
@@ -87,6 +90,7 @@ class Tetris(BaseGame):
     
     def update(self,dt: float):
         """Tetris-specific physics/drop logic per frame."""
+        self.dt = dt
         if self.gameState == "start":
             if self.playerGesture == Gesture.VICTORY:
                 self.initGame(self.tetromino, self.board)
@@ -94,10 +98,10 @@ class Tetris(BaseGame):
                 
         if self.gameState == "over":
             save_high_score(self.game_name, self.score)
-            self.gameOverWait(dt)
+            self.gameOverWait()
         if self.gameState == "running" and not self.startClear:
-            self.moveTime += 1*dt
-            self.dropTime += (self.dropInterval*dt)/self.speedCurve(self.level)
+            self.moveTime += 1*self.dt
+            self.dropTime += (self.dropInterval*self.dt)/self.speedCurve(self.level)
             self.fixedGoalLevelHandler()
             self.gestureHandler()
             if self.moveTime > 0.05:
@@ -105,9 +109,10 @@ class Tetris(BaseGame):
                 self.tetromino.moveX(self.board, self.cursorX-1,self.scale,self.offsetX)
             if self.dropTime > 1:
                 self.dropTime = 0
-                self.drop(self.tetromino,self.board,1)
+                if self.drop(self.tetromino,self.board,1) and self.playerGesture == Gesture.THUMBS_UP:
+                    self.scoreHandler(10)
         elif self.startClear:
-            self.clearHandler(self.board, dt)
+            self.clearHandler(self.board)
 
     def initGame(self, tetromino, board):
         self.score = 0
@@ -120,8 +125,8 @@ class Tetris(BaseGame):
         tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
         self.publish_game_state()
 
-    def gameOverWait(self,dt):
-        self.gameOverWaitTime += 1*dt
+    def gameOverWait(self):
+        self.gameOverWaitTime += 1*self.dt
         if self.gameOverWaitTime > 8:
             self.gameOverWaitTime = 0
             self.gameState = "start"
@@ -129,15 +134,15 @@ class Tetris(BaseGame):
     def gestureHandler(self):
         if self.playerGesture != Gesture.POINTING:
             self.gestCallPointing = True
-        if self.playerGesture != Gesture.THUMBS_UP:
-            self.gestCallThumbsUp = True
 
         if self.playerGesture == Gesture.POINTING and self.gestCallPointing:
             self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
             self.gestCallPointing = False
-        if self.playerGesture == Gesture.THUMBS_UP and self.gestCallThumbsUp:
-            self.hardDrop(self.tetromino,self.board,1)
-            self.gestCallThumbsUp = False
+        if self.playerGesture == Gesture.THUMBS_UP:
+            self.softDrop = True
+            self.dropTime += 8 * self.dt
+        else:
+            self.softDrop = False
 
     def speedCurve(self,level):
             return (0.85-((level-1)*0.007))**(level-1)
@@ -150,8 +155,8 @@ class Tetris(BaseGame):
         if self.linesCleared >= self.lineGoal*self.level and self.level < self.levelCap:
             self.level += 1
 
-    def clearHandler(self, board, dt):
-        self.clearTime += 1 * dt
+    def clearHandler(self, board):
+        self.clearTime += 1 * self.dt
         if self.clearTime > 0.5:
             self.clearTime = 0
             lines = board.clearRow()
@@ -159,8 +164,11 @@ class Tetris(BaseGame):
             self.linesCleared += lines
             self.startClear = False
 
-    def drop(self, tetromino, board, dY):
+    def drop(self, tetromino, board, dY, wait = True):
         if not tetromino.moveY(board, dY):
+            if wait and self.lockWait > 0:
+                self.lockWait -= 1
+                return False
             tetromino.lockToGrid(board)
             if not tetromino.spawnPiece(board):
                 self.gameState = "over"     
@@ -171,6 +179,7 @@ class Tetris(BaseGame):
             self.nextIndex = self.newIndex()
             tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
             self.publish_game_state()
+            self.lockWait = 1
             return False 
         return True
 
@@ -199,7 +208,6 @@ class Tetris(BaseGame):
             self.board.render(self)
             self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
             self.drawGameOver()
-
         if self.gameState == "running":
             draw_text_centered(self,str(self.score),42)
             self.drawLevel()
