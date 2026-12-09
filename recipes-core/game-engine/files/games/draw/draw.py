@@ -4,7 +4,7 @@ from base_game.text_renderer import draw_text_centered
 import colorsys
 import time
 
-DRAW_ANIM_PATH = "/bin/game-engine/assets/draw.bin"
+DRAW_ANIM_PATH = "/bin/game-engine/assets/draw/draw.bin"
 
 class Draw(BaseGame):
     def __init__(
@@ -39,13 +39,13 @@ class Draw(BaseGame):
         self.prev_gesture = Gesture.UNKNOWN
         self.player_gesture = Gesture.UNKNOWN
 
-        self._title_duration = 9.0
+        self._title_duration = 5.0
         self._title_start = 0.0
         self._title_anim_fps = 15.0
         self._last_title_frame_time = 0.0
         self._current_title_frame = None
         self._restored_default_anim = False
-
+        self.started = True
         self.color_index = 0
         self.color = (255, 0, 0)
 
@@ -63,6 +63,8 @@ class Draw(BaseGame):
         if getattr(self, "anim_player", None) is not None:
             self.anim_player.set_animation_path(DRAW_ANIM_PATH)
             self.anim_player.current_idx = 0
+            self.anim_player.set_brightness(0.0)
+            self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=1.0)
             self._current_title_frame = self.anim_player.get_next_frame()
 
     def _draw_bin_frame(self, frame_bytes: bytes | None):
@@ -170,7 +172,7 @@ class Draw(BaseGame):
         self.set_led_pixel(selector_x, selector_y, 255, 255, 255)
 
     def _render_game_name(self):
-        draw_text_centered(self, "Canvas",20,  (160, 160, 160), scale=2)
+        draw_text_centered(self, "Canvas",20,  (255, 255, 255), scale=2)
 
 
     def _render_title_animation(self):
@@ -242,3 +244,10 @@ class Draw(BaseGame):
         hue = min(max(int(y) / max_y, 0.0), 1.0)
         r, g, b = colorsys.hsv_to_rgb(hue, 1.0, 1.0)
         return (int(r * 255), int(g * 255), int(b * 255))
+
+    def skip_start_animation(self):
+        self.state = "draw"
+
+    def start(self):
+        super().start()
+        self.state = "draw"

@@ -8,6 +8,9 @@ from config import get_matrix_size
 from .tetromino import Tetromino
 from .board import Board
 import random as rand
+import time
+
+TETRIS_ANIM_PATH = "/bin/game-engine/assets/tetris/tetris.bin"
 
 class Tetris(BaseGame):
     def __init__(self, socket_path=None, config=None, mqtt_client=None, mqtt_broker=None, state_prefix: str = "game", tracker=None):
@@ -75,6 +78,14 @@ class Tetris(BaseGame):
         self.level = int(tetris_config.get("start_level", 1))
         self.dt = 0
         
+        self._start_duration = 5.0
+        self._start_anim_fps = 15.0
+        self._start_anim_started = 0.0
+        self._last_start_anim_frame = 0.0
+        self._current_start_frame = None
+        self._start_easing_out = False
+        self._show_start()
+
     def newIndex(self):
         newIndex = rand.randint(0,6)
         while newIndex == self.index:
@@ -96,10 +107,18 @@ class Tetris(BaseGame):
         """Tetris-specific physics/drop logic per frame."""
         self.dt = dt
         if self.gameState == "start":
-            if self.playerGesture == Gesture.VICTORY:
+            elapsed = time.monotonic() - self._start_anim_started
+
+            if elapsed >= self._start_duration - 1.0 and not self._start_easing_out:
+                self._start_easing_out = True
+                if getattr(self, "anim_player", None) is not None:
+                    self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=0.3)
+
+            if elapsed >= self._start_duration:
                 self.initGame(self.tetromino, self.board)
                 self.gameState = "running"
-                
+            return
+
         if self.gameState == "over":
             save_high_score(self.game_name, self.score)
             self.highscore = get_high_score(self.game_name)
@@ -199,24 +218,41 @@ class Tetris(BaseGame):
     # Hard drop currently not used
     def hardDrop(self, tetromino, board, dY):
         mult = 0
-        for y in range(self.board.rows):
+        for _ in range(self.board.rows):
             mult += 1
-            if not self.drop(tetromino,board,dY):
+            if not self.drop(tetromino, board, dY):
                 break
         self.scoreHandler(10, self.level, mult)
 
     def publish_game_state(self):
+        gesture_value = None
+        if self.playerGesture is not None:
+            gesture_value = getattr(self.playerGesture, "name", str(self.playerGesture))
+
         publish_game_data_dump = {
             "score": self.score,
             "level": self.level,
-            "high_score": self.highscore,
-            "nextPiece": self.tetromino.nextPiece
+            "high_score": get_high_score(self.game_name),
+            "nextPiece": self.tetromino.nextPiece,
+            "player": {
+                "gesture": gesture_value,
+            },
+            "gesture_controls": {
+                Gesture.POINTING.name: "rotate piece",
+                Gesture.THUMBS_UP.name: "soft drop piece",
+            },
+            "gpio_controls": {
+                "button_1": "previous game",
+                "button_2": "next game",
+                "button_3": "clear canvas",
+            },
         }
-        self.publish_game_data_dump(publish_game_data_dump)
 
+        self.publish_game_data_dump(publish_game_data_dump)
     def render(self):
         """Draw Tetris grid (terminal or GUI framework)."""
         if self.gameState == "start":
+            self._render_start_animation()
             self.drawGameStart()
         if self.gameState == "over":
             self.board.render(self)
@@ -233,10 +269,7 @@ class Tetris(BaseGame):
             self.set_led_pixel(self.cursorX,self.cursorY)
 
     def drawGameStart(self):
-        draw_text_centered(self,"tetris",8, self.colors.GREEN, scale=2)
-        draw_text_centered(self,"press start", 21, self.colors.GREEN, scale=1)
-        draw_text_centered(self,"highscore", 32, self.colors.GREEN, scale=1)
-        draw_text_centered(self,str(self.highscore), 40, self.colors.GREEN, scale=1)
+        draw_text_centered(self,"TETRIS",8, self.colors.WHITE, scale=2)
 
     def drawLevel(self):
         draw_text(self,"lvl",36,10)
@@ -249,6 +282,50 @@ class Tetris(BaseGame):
     def renderBorder(self,board):
         self.fill_rect(self.offsetX*self.scale-1,self.offsetY*self.scale,(board.cols+self.offsetX)*self.scale,(board.rows+self.offsetY)*self.scale)
         self.fill_rect(self.offsetX*self.scale,self.offsetY*self.scale,(board.cols+self.offsetX)*self.scale-1,(board.rows+self.offsetY)*self.scale-1,0,0,0)
+
+    def _show_start(self):
+        self.gameState = "start"
+        self._start_anim_started = time.monotonic()
+        self._last_start_anim_frame = self._start_anim_started
+        self._start_easing_out = False
+
+        if getattr(self, "anim_player", None) is not None:
+            self.anim_player.set_animation_path(TETRIS_ANIM_PATH)
+            self.anim_player.current_idx = 0
+            self.anim_player.set_brightness(0.0)
+            self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=0.3)
+            self._current_start_frame = self.anim_player.get_next_frame()
+
+    def _draw_bin_frame(self, frame_bytes: bytes | None):
+        if not frame_bytes or len(frame_bytes) < self.cols * self.rows * 3:
+            return
+
+        idx = 0
+        for y in range(self.rows):
+            for x in range(self.cols):
+                g = frame_bytes[idx]
+                r = frame_bytes[idx + 1]
+                b = frame_bytes[idx + 2]
+                idx += 3
+                if r or g or b:
+                    self.set_led_pixel(x, y, r, g, b)
+
+    def _render_start_animation(self):
+        if getattr(self, "anim_player", None) is None:
+            return
+
+        now = time.monotonic()
+        frame_interval = 1.0 / self._start_anim_fps
+        if now - self._last_start_anim_frame >= frame_interval:
+            self._current_start_frame = self.anim_player.get_next_frame()
+            self._last_start_anim_frame = now
+
+        self._draw_bin_frame(self._current_start_frame)
+
+    def start(self):
+        super().start()
+        self.initGame(self.tetromino, self.board)
+        self.gameState = "running"
 
 class Colors():
     def __init__(self):
@@ -263,4 +340,3 @@ class Colors():
         self.WHITE = (255,255,255)
         self.GRAY = (200,200,200)
 
-        
