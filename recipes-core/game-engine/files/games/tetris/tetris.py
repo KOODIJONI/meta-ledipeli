@@ -110,7 +110,7 @@ class Tetris(BaseGame):
             if elapsed >= self._start_duration - 1.0 and not self._start_easing_out:
                 self._start_easing_out = True
                 if getattr(self, "anim_player", None) is not None:
-                    self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=1.0)
+                    self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=0.3)
 
             if elapsed >= self._start_duration:
                 self.initGame(self.tetromino, self.board)
@@ -264,7 +264,7 @@ class Tetris(BaseGame):
             self.set_led_pixel(self.cursorX,self.cursorY)
 
     def drawGameStart(self):
-        draw_text_centered(self,"TETRIS",8, self.colors.GREEN, scale=2)
+        draw_text_centered(self,"TETRIS",8, self.colors.WHITE, scale=2)
 
     def drawLevel(self):
         draw_text(self,"lvl",36,10)
@@ -288,7 +288,7 @@ class Tetris(BaseGame):
             self.anim_player.set_animation_path(TETRIS_ANIM_PATH)
             self.anim_player.current_idx = 0
             self.anim_player.set_brightness(0.0)
-            self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=1.0)
+            self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=0.3)
             self._current_start_frame = self.anim_player.get_next_frame()
 
     def _draw_bin_frame(self, frame_bytes: bytes | None):
@@ -316,6 +316,11 @@ class Tetris(BaseGame):
             self._last_start_anim_frame = now
 
         self._draw_bin_frame(self._current_start_frame)
+
+    def start(self):
+        super().start()
+        self.initGame(self.tetromino, self.board)
+        self.gameState = "running"
 
 class Colors():
     def __init__(self):

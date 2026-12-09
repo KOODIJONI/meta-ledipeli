@@ -232,7 +232,7 @@ class GameManager:
 
         if self._brightness is not None:
             new_game.set_brightness(float(self._brightness))
-            
+
         with self._game_lock:
             self.game = new_game
             self.current_game_name = game_name
