@@ -2,9 +2,7 @@ class Ball():
     def __init__(self, startpos):
         self.x = startpos[0]
         self.y = startpos[1]
-        self.r = 255
-        self.g = 0
-        self.b = 0
+        self.color = (0,255,0)
         self.dx = 0
         self.dy = 0
         self.speed = 25  # 15 = slow, 25 = medium, 35 = fast
@@ -29,5 +27,6 @@ class Ball():
         return ix, iy, ix, iy
     
     def draw(self, game):
-        x1, y1, x2, y2 = self.get_bounds()
-        game.fill_rect(x1//1, y1//1, x2//1, y2//1, self.r, self.g, self.b)
+        x1, y1, x2, y2 = self.get_bounds() 
+        
+        game.set_led_pixel(round(x1), round(y1), self.color[0], self.color[1], self.color[2])
