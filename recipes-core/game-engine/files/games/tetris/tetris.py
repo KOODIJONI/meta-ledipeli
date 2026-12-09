@@ -330,13 +330,13 @@ class Tetris(BaseGame):
 class Colors():
     def __init__(self):
         self.NONE = (0,0,0)
-        self.RED = (0,255,0)
-        self.GREEN = (255,0,0)
+        self.RED = (255,0,0)
+        self.GREEN = (0,255,0)
         self.BLUE = (0,0,255)
-        self.CYAN = (255,0,255)
+        self.CYAN = (0,255,255)
         self.YELLOW = (255,255,0)
-        self.PURPLE = (0,255,255)
-        self.ORANGE = (200,255,0)
+        self.PURPLE = (255,0,255)
+        self.ORANGE = (255,200,0)
         self.WHITE = (255,255,255)
-        self.GRAY = (200,200,200)
+        self.GRAY = (100,100,100)
 

@@ -357,6 +357,7 @@ function GameSimulator() {
         setPausing(false)
       }
   }
+const startGame = async () => {}
   const toggleSimulation = async (type, checked) => {
     const methodNames = {
       matrix: ['simulateMatrix', 'simulate_matrix'],

@@ -386,11 +386,11 @@ class GameManager:
         return brightness
 
     def toggle_pause(self):
-        
         with self._game_lock:
             game = self.game
         if game is not None:
             game.pause()
+
     def start_game(self):
         print("[MAIN] Start game requested.")
         with self._game_lock:
