@@ -21,16 +21,17 @@ class BreakoutGame(BaseGame):
             state_prefix=state_prefix,
             tracker=tracker
         )
+        self.game_name = "Breakout"
         self.rows, self.cols = get_matrix_size(self.config)
         self.player = Player(startpos=((self.cols // 2) - 4, self.rows - 10))
         self.ball = Ball(startpos=((self.cols // 2), self.rows - 6))
         self.player_x = None
         self.player_y = None
         self.score = 0
+        self.highscore = get_high_score(self.game_name)
         self.combo = 0
         self.combo_mult = 5
-        self.game_name = "Breakout"
-        self.game_state = 1                 # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
+        self.game_state = 1  # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
         self.gesture = Gesture.UNKNOWN
         self._start_duration = 5.0
         self._start_anim_fps = 15.0
@@ -172,6 +173,7 @@ class BreakoutGame(BaseGame):
                 
         elif self.game_state == 4:
             save_high_score(self.game_name,self.score)
+            self.highscore = get_high_score(self.game_name)
             self.ball.follow_player(self.player)
             if self.gesture == Gesture.OPEN:
                 self.reset_game()
@@ -187,7 +189,7 @@ class BreakoutGame(BaseGame):
     def publish_game_state(self):
         publish_game_data_dump = {
             "score": self.score,
-            "highscore": get_high_score(self.game_name),
+            "high_score": get_high_score(self.game_name),
             "combo": self.combo,
             "lives": self.player.health,
             "state": self.game_state
@@ -200,7 +202,7 @@ class BreakoutGame(BaseGame):
         self.ball.is_launched = False
         self.ball.follow_player(self.player)
         self.create_blocks()
-        self.game_state = 2  # Wait on paddle before launching
+        self.game_state = 1  # Wait on paddle before launching
 
     def render_score(self):
         score_text = f"{self.score}"
@@ -254,7 +256,7 @@ class BreakoutGame(BaseGame):
             return
 
         if self.game_state == 4:
-            draw_text_centered(self, "Game Over", self.rows // 2 - 4, color=(255, 50, 50), scale=1, spacing=1)
+            draw_text_centered(self, "game over", self.rows // 2 - 4, color=(255, 50, 50), scale=1, spacing=1)
             draw_text_centered(self, f"{self.score}", self.rows // 2 + 4, color=(255, 255, 255), scale=1, spacing=1)
             return
 
@@ -285,10 +287,20 @@ class BreakoutGame(BaseGame):
 
         for row in range(num_rows):
             y = start_y + row * (block_height + gap)
-            r, g, b = row_colors[row % len(row_colors)]
+            color = row_colors[row % len(row_colors)]
             x = 1
             while x + block_width <= self.cols - 1:
-                self.blocks.append(Block(x, y, width=block_width, height=block_height, r=r, g=g, b=b))
+                self.blocks.append(
+                    Block(
+                        x,
+                        y,
+                        width=block_width,
+                        height=block_height,
+                        g=color[0],
+                        r=color[1],
+                        b=color[2],
+                    )
+                )
                 x += block_width + gap
 
     def start(self):
