@@ -19,7 +19,6 @@ class Tetris(BaseGame):
             state_prefix=state_prefix,
             tracker=tracker
         )
-        super().__init__(config=config, mqtt_client=mqtt_client)
         self.game_name = "tetris"
         self.score = 0
         self.linesCleared = 0
@@ -54,7 +53,7 @@ class Tetris(BaseGame):
         self.colors.ORANGE,
         self.colors.GREEN,
         self.colors.RED,
-        self.colors.WHITE]
+        self.colors.WHITE] 
 
         rand.seed()
         self.index = rand.randint(0,6)
