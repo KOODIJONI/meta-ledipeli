@@ -221,7 +221,10 @@ class BreakoutGame(BaseGame):
             "high_score": get_high_score(self.game_name),
             "combo": self.combo,
             "lives": self.player.health,
-            "state": self.game_state
+            "state": self.game_state,
+            "gesture_controls": {
+            Gesture.POINTING.name: "shoot",
+            }
         }
         self.publish_game_data_dump(publish_game_data_dump)
 

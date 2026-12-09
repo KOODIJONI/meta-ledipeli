@@ -254,13 +254,9 @@ class space_invaders(BaseGame):
                 "button_1": "previous game",
                 "button_2": "next game",
                 "button_3": "pause/resume",
+                "button_4": "start game",
             },
         }
         self.publish_game_data_dump(publish_game_data_dump)
                     
 
-
-def draw(self, game):
-    x1,y1,x2,y2 = self.get_bounds()
-
-    game_instance = game.fill_rect(x1,x1)

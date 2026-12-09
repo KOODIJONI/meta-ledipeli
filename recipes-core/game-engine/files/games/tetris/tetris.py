@@ -140,6 +140,7 @@ class Tetris(BaseGame):
             return
 
         if self.gameState == "running" and not self.startClear:
+            self.publish_game_state()
             self.moveTime += 1*self.dt
             self.dropTime += (self.dropInterval*self.dt)/self.speedCurve(self.level)
             self.fixedGoalLevelHandler()
@@ -252,6 +253,7 @@ class Tetris(BaseGame):
             "level": self.level,
             "high_score": get_high_score(self.game_name),
             "nextPiece": self.tetromino.nextPiece,
+            "nextPieceColor": self.colorIndex[self.nextIndex+1],
             "player": {
                 "gesture": gesture_value,
             },
@@ -262,7 +264,8 @@ class Tetris(BaseGame):
             "gpio_controls": {
                 "button_1": "previous game",
                 "button_2": "next game",
-                "button_3": "clear canvas",
+                "button_3": "reset game",
+                "button_4": "start game",
             },
         }
 
