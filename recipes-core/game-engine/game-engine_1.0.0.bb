@@ -39,9 +39,9 @@ do_install() {
     cp -r ${WORKDIR}/games ${D}${bindir}/game-engine/
     cp -r ${WORKDIR}/base_game ${D}${bindir}/game-engine/
 
-    # Create assets directory and selectively install screensaver 0 through 50
+    # Create assets directory and selectively install screensaver 0 through 99
     install -d ${D}${bindir}/game-engine/assets
-    for i in $(seq 0 50); do
+    for i in $(seq 0 99); do
         if [ -f "${WORKDIR}/assets/screensaver_${i}.bin" ]; then
             install -m 0644 ${WORKDIR}/assets/screensaver_${i}.bin ${D}${bindir}/game-engine/assets/
         fi
