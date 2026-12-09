@@ -26,7 +26,7 @@ class BreakoutGame(BaseGame):
         self.combo = 0
         self.combo_mult = 5
         self.game_name = "Breakout"
-        self.game_state = 1  # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
+        self.game_state = 1                 # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
         self.gesture = Gesture.UNKNOWN
         self.create_blocks()
 
@@ -124,14 +124,12 @@ class BreakoutGame(BaseGame):
             self.publish_game_state()
 
     def check_game_state(self):
-        # State 1 (start screen) or State 2 (ball waiting on paddle)
-        if self.game_state in (1, 2):
+        if self.game_state in (1,2):
             self.ball.follow_player(self.player)
             if self.gesture == Gesture.POINTING:
                 self.ball.launch()
                 self.game_state = 3
-
-        # State 4 (game over) -> wait for pointing gesture to restart
+                
         elif self.game_state == 4:
             save_high_score(self.game_name,self.score)
             self.ball.follow_player(self.player)
