@@ -21,6 +21,7 @@ class Animations(BaseGame):
         print(f"[AnimationsGame] Loading background animation: {path}")
         self.anim_player.set_animation_path(path)
         self.init_animations()
+        self.started=True
 
     def handle_input(self, hand_state):
         """No hand tracking needed for a pure animation player."""

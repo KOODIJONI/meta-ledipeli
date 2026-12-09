@@ -64,6 +64,8 @@ class space_invaders(BaseGame):
         self._game_over_time = 0.0
         self._title_duration = 3.0
         self._title_start = 0.0
+        self.level = 1
+        self.max_level = 10
         self.reset_game(start_countdown=False)
         self._show_title()  
                 
@@ -92,6 +94,13 @@ class space_invaders(BaseGame):
 
         self._prev_gesture = gesture
 
+    def _configure_difficulty(self) -> None:
+        level_index = max(0, min(self.level - 1, self.max_level - 1))
+        self.formation.base_speed = 8.0 + level_index * 1.5
+        self.formation.speed_boost = 12.0 + level_index * 1.0
+        self.formation.fire_interval = max(0.45, 1.4 - level_index * 0.09)
+        self.formation._fire_timer = min(self.formation._fire_timer, self.formation.fire_interval)
+
     def update(self,dt: float):
 
         if self.state == "title":
@@ -105,7 +114,7 @@ class space_invaders(BaseGame):
             return
 
         if self.state == "countdown":
-            if not self.countdown.update(0.0167):
+            if not self.countdown.update(dt*1.5):
                 self.state = "playing"
             return
 
@@ -114,7 +123,9 @@ class space_invaders(BaseGame):
         self.formation.update(0.0107, on_enemy_shoot=self._spawn_enemy_bullet)
 
         if self.formation.all_cleared:
+            self.level = min(self.level + 1, self.max_level)
             self.formation.spawn()
+            self._configure_difficulty()
 
         if self.formation.has_reached_row(self.player.y):
             self.publish_game_state()
@@ -141,7 +152,7 @@ class space_invaders(BaseGame):
                 x=x,
                 y=y,
                 vx=0.0,
-                vy=16.0,       # positive moves downward toward the player
+                vy=min(16.0 + (self.level - 1) * 2.0, 34.0),       # positive moves downward toward the player
                 owner="alien",
                 color=(255, 70, 70),
                 length=2,
@@ -171,12 +182,14 @@ class space_invaders(BaseGame):
     def reset_game(self, start_countdown: bool = False) -> None:
         save_high_score(self.game_name, self.score)
         self.score = 0
+        self.level = 1
         self.lives = self.max_lives
         self.enemy_bullets = []
         self.player.x = max(0, min(self.cols // 2, self.cols - 1 - self.player.size_x))
         for proj in self.player.pool:
             proj.active = False
         self.formation.spawn()
+        self._configure_difficulty()
 
         if start_countdown:
             self.countdown.start(3.0)
@@ -184,6 +197,10 @@ class space_invaders(BaseGame):
         else:
             self.countdown.stop()
             self.state = "playing"
+
+    def start(self):
+        super().start()
+        self.reset_game(start_countdown=False)
 
     def _on_player_hit(self, player, proj):
         self.lives -= 1
@@ -197,8 +214,8 @@ class space_invaders(BaseGame):
     def _render_game_name(self):
         draw_text_centered(self, "SPACE", 3,  (255, 60, 60), scale=2)
         draw_text_centered(self, "INVADERS", 15, (255, 60, 60), scale=1)
-        draw_text_centered(self, "HIGHSCORE", 34, (255, 220, 60), scale=1)
-        draw_text_centered(self, str(get_high_score(self.game_name)), 41, (255, 220, 60))
+        draw_text_centered(self, "HIGHSCORE", 24, (255, 220, 60), scale=1)
+        draw_text_centered(self, str(get_high_score(self.game_name)), 30, (255, 220, 60))
 
     def _render_game_over(self):
         draw_text_centered(self, "GAME", 3,  (255, 60, 60), scale=3)
@@ -211,6 +228,8 @@ class space_invaders(BaseGame):
             "high_score": self.high_score,
             "lives": self.lives,
             "max_lives": self.max_lives,
+            "level": self.level,
+            "max_level": self.max_level,
             "player": {
                 "x": self.player.x,
                 "y": self.player.y,
