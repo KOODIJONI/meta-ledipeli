@@ -3,9 +3,7 @@ class Player:
         self.x = startpos[0]
         self.y = startpos[1]
         self.length = 5
-        self.r = 255
-        self.g = 0
-        self.b = 0
+        self.color = (0,255,0)
         self.health = 3
 
     def move_x(self, pos_x):
@@ -43,5 +41,5 @@ class Player:
 
     def draw(self, game):
         x1, y1, x2, y2 = self.get_bounds()
-        game.fill_rect(x1, y1, x2, y2, self.r, self.g, self.b)
+        game.fill_rect(x1, y1, x2, y2, self.color[0], self.color[1], self.color[2])
         self.render_player_health(game)

@@ -24,6 +24,7 @@ class BreakoutGame(BaseGame):
         self.player_y = None
         self.score = 0
         self.combo = 0
+        self.combo_mult = 5
         self.game_name = "Breakout"
         self.game_state = 1  # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
         self.gesture = Gesture.UNKNOWN
@@ -103,8 +104,8 @@ class BreakoutGame(BaseGame):
                     block.alive = False
                 #Block broke
                 if not block.alive:
-                    self.score += 10 + self.combo
-                    self.combo += 5
+                    self.score += 10 + self.combo * self.combo_mult
+                    self.combo += 1
                     self.publish_game_state()
 
         if not self.check_block_state():
