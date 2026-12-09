@@ -2,18 +2,10 @@ from collections import deque
 
 class Ball():
     def __init__(self, startpos):
-<<<<<<< Updated upstream
-        self.x = startpos[0]
-        self.y = startpos[1]
-        self.r = 255
-        self.g = 0
-        self.b = 0
-=======
         self.x = float(startpos[0])
         self.y = float(startpos[1])
         self.color = (0,255,0)
         self.trail_color = (255, 255, 255)
->>>>>>> Stashed changes
         self.dx = 0
         self.dy = 0
         self.speed = 25  # 15 = slow, 25 = medium, 35 = fast
@@ -45,10 +37,6 @@ class Ball():
         return ix, iy, ix, iy
 
     def draw(self, game):
-<<<<<<< Updated upstream
-        x1, y1, x2, y2 = self.get_bounds()
-        game.fill_rect(x1//1, y1//1, x2//1, y2//1, self.r, self.g, self.b)
-=======
         # Draw older trail pixels first with fading brightness
         trail_len = len(self.trail)
         for i, (tx, ty) in enumerate(self.trail):
@@ -61,4 +49,3 @@ class Ball():
         # Draw main ball on top at full brightness
         x1, y1, _, _ = self.get_bounds()
         game.set_led_pixel(x1, y1, self.color[0], self.color[1], self.color[2])
->>>>>>> Stashed changes
