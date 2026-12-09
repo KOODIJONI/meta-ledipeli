@@ -14,6 +14,7 @@ from config import get_hand_tracker_socket, get_matrix_size, get_window_size, ge
 from .game_mqtt_bridge import GameMqttBridge
 from hand_client import HandTrackerClient
 from base_game.animation_player import RawBinAnimationPlayer
+from base_game.text_renderer import draw_text_centered
 import threading
 
 
@@ -75,6 +76,9 @@ class BaseGame:
         self.led_matrix = None
         self._init_led_matrix()
 
+        self.start_active = False
+        self.started = False
+        
         # Use shared tracker if provided, otherwise fallback to local instance
         if tracker is not None:
             print("[BASE] Using shared central HandTrackerClient.")
@@ -358,17 +362,23 @@ class BaseGame:
                 if hand_state is None:
                     hand_state = {"type": "hand_state", "hands": []}
 
+                if self.start_active:
+                    self.started = True
+                    self.start_active = False
+
                 if self.config.get("debug", {}).get("print_input", False):
                     print(f"[BASE] {self.__class__.__name__}.handle_input({hand_state!r})")
-                self.handle_input(hand_state)
+
+                if self.started and not self.base_game_pause:
+                    self.handle_input(hand_state)
+                
                 input_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
 
                 delta_time = self.get_delta_time()
-                if not self.base_game_pause:
+                if self.started and not self.base_game_pause:
                     self.update(delta_time)
-
                 self.publish_game_state()
 
                 update_time = time.monotonic() - t0
@@ -376,6 +386,8 @@ class BaseGame:
                 t0 = time.monotonic()
                 self.clear_led_matrix()
                 self.render()
+                if not self.started:
+                    draw_text_centered(self,  "PRESS START", self.rows // 2 + 15, color=(255, 255, 255), scale=1, spacing=1)
                 if self.base_game_pause:
                     self.render_pause_icon()
                 render_time = time.monotonic() - t0
@@ -490,3 +502,6 @@ class BaseGame:
     def pause(self):
         self.base_game_pause = not self.base_game_pause
         pass
+
+    def start(self):
+        self.start_active = True
