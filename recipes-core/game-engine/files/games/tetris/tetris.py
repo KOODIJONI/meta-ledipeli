@@ -71,10 +71,8 @@ class Tetris(BaseGame):
         self.rows, self.cols = get_matrix_size(self.config)
         self.dropInterval = float(tetris_config.get("drop_interval", 1))
         self.level = int(tetris_config.get("start_level", 1)) 
-<<<<<<< HEAD
         self.dt = 0
         
-=======
         self._start_duration = 5.0
         self._start_anim_fps = 15.0
         self._start_anim_started = 0.0
@@ -83,7 +81,6 @@ class Tetris(BaseGame):
         self._start_easing_out = False
         self._show_start()
 
->>>>>>> 740b86a (game-engine: games: Update game modes with start animations, level scaling, and state metadata)
     def newIndex(self):
         newIndex = rand.randint(0,6)
         while newIndex == self.index:
@@ -200,12 +197,8 @@ class Tetris(BaseGame):
             self.nextIndex = self.newIndex()
             tetromino.nextPiece = tetromino.pieceList[self.nextIndex]
             self.publish_game_state()
-<<<<<<< HEAD
             self.lockWait = 1
             return False 
-=======
-            return False
->>>>>>> 740b86a (game-engine: games: Update game modes with start animations, level scaling, and state metadata)
         return True
 
     def hardDrop(self, tetromino, board, dY):
@@ -214,11 +207,7 @@ class Tetris(BaseGame):
             mult += 1
             if not self.drop(tetromino, board, dY):
                 break
-<<<<<<< HEAD
         self.scoreHandler(10, self.level, mult)
-=======
-        self.scoreHandler(10, mult)
->>>>>>> 740b86a (game-engine: games: Update game modes with start animations, level scaling, and state metadata)
 
     def publish_game_state(self):
         gesture_value = None

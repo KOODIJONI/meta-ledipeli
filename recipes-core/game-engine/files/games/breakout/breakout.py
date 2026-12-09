@@ -30,11 +30,7 @@ class BreakoutGame(BaseGame):
         self.combo = 0
         self.combo_mult = 5
         self.game_name = "Breakout"
-<<<<<<< HEAD
         self.game_state = 1                 # 1: starting, 2: standby (ball on paddle), 3: playing, 4: game over
-=======
-        self.game_state = 1  # 1: startup, 2: standby (ball on paddle), 3: playing, 4: game over
->>>>>>> 1aca7d6 (game-engine: games: add breakout startup animation and game start hooks)
         self.gesture = Gesture.UNKNOWN
         self._start_duration = 5.0
         self._start_anim_fps = 15.0
