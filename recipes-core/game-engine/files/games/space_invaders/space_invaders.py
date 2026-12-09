@@ -114,7 +114,7 @@ class space_invaders(BaseGame):
             return
 
         if self.state == "countdown":
-            if not self.countdown.update(0.0167):
+            if not self.countdown.update(dt*1.5):
                 self.state = "playing"
             return
 
@@ -197,6 +197,10 @@ class space_invaders(BaseGame):
         else:
             self.countdown.stop()
             self.state = "playing"
+
+    def start(self):
+        super().start()
+        self.reset_game(start_countdown=False)
 
     def _on_player_hit(self, player, proj):
         self.lives -= 1
