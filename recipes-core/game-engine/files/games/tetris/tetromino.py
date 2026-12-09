@@ -1,7 +1,7 @@
 class Tetromino():
     def __init__(self):
-        self.startX = 5
-        self.startY = 0
+        self.startX = 3
+        self.startY = -1
         self.positionX = self.startX
         self.positionY = self.startY
         self.pieceList = self.initList()
@@ -54,7 +54,7 @@ class Tetromino():
                 if piece[py][px] != 0:
                     pixelX = x + px
                     pixelY = y + py
-                    if board.grid[pixelY][pixelX] != 0:
+                    if pixelY >= 0 and board.grid[pixelY][pixelX] != 0:
                         return False
         return True
 

@@ -21,17 +21,20 @@ class Tetris(BaseGame):
         )
         self.game_name = "tetris"
         self.score = 0
+        self.highscore = get_high_score(self.game_name)
         self.linesCleared = 0
         self.lineGoal = 10
         self.levelCap = 15
         self.moveTime = 0
         self.dropTime = 0
         self.clearTime = 0
+        self.rotateTime = 0
         self.lockWait = 1
         self.gameOverWaitTime = 0
         self.startClear = False
         self.softDrop = False
         self.gameState = "start"
+
         config = config or {}
         engine_config = config.get("engine", {})
         tetris_config = config.get("tetris", {})
@@ -97,6 +100,7 @@ class Tetris(BaseGame):
                 
         if self.gameState == "over":
             save_high_score(self.game_name, self.score)
+            self.highscore = get_high_score(self.game_name)
             self.gameOverWait()
         if self.gameState == "running" and not self.startClear:
             self.moveTime += 1*self.dt
@@ -108,8 +112,8 @@ class Tetris(BaseGame):
                 self.tetromino.moveX(self.board, self.cursorX-1,self.scale,self.offsetX)
             if self.dropTime > 1:
                 self.dropTime = 0
-                if self.drop(self.tetromino,self.board,1) and self.playerGesture == Gesture.THUMBS_UP:
-                    self.scoreHandler(10,1)
+                if self.drop(self.tetromino,self.board, 1, not self.softDrop) and self.softDrop:
+                    self.scoreHandler(1,1)
         elif self.startClear:
             self.clearHandler(self.board)
 
@@ -133,10 +137,18 @@ class Tetris(BaseGame):
     def gestureHandler(self):
         if self.playerGesture != Gesture.POINTING:
             self.gestCallPointing = True
+            self.rotateTime = 0
 
         if self.playerGesture == Gesture.POINTING and self.gestCallPointing:
-            self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
+            self.rotateTime = 1
             self.gestCallPointing = False
+        elif self.playerGesture == Gesture.POINTING:
+            self.rotateTime += 1 * self.dt
+
+        if self.rotateTime > 0.5: 
+            self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
+            self.rotateTime = 0
+            
         if self.playerGesture == Gesture.THUMBS_UP:
             self.softDrop = True
             self.dropTime += 8 * self.dt
@@ -159,7 +171,7 @@ class Tetris(BaseGame):
         if self.clearTime > 0.5:
             self.clearTime = 0
             lines = board.clearRow()
-            self.scoreHandler(100,self.level,lines)
+            self.scoreHandler(10,self.level,lines)
             self.linesCleared += lines
             self.startClear = False
 
@@ -170,7 +182,7 @@ class Tetris(BaseGame):
                 return False
             tetromino.lockToGrid(board)
             if not tetromino.spawnPiece(board):
-                self.gameState = "over"     
+                self.gameState = "over"
             if board.highlightRow():
                 self.startClear = True
             self.index = self.nextIndex
@@ -181,7 +193,7 @@ class Tetris(BaseGame):
             self.lockWait = 1
             return False 
         return True
-
+    # Hard drop currently not used
     def hardDrop(self, tetromino, board, dY):
         mult = 0
         for y in range(self.board.rows):
@@ -194,7 +206,7 @@ class Tetris(BaseGame):
         publish_game_data_dump = {
             "score": self.score,
             "level": self.level,
-            "highscore": get_high_score(self.game_name),
+            "high_score": self.highscore,
             "nextPiece": self.tetromino.nextPiece
         }
         self.publish_game_data_dump(publish_game_data_dump)
@@ -217,8 +229,10 @@ class Tetris(BaseGame):
             self.set_led_pixel(self.cursorX,self.cursorY)
 
     def drawGameStart(self):
-        draw_text_centered(self,"TETRIS",8, self.colors.GREEN, scale=2)
-        draw_text_centered(self,"V to start", 30, self.colors.GREEN, scale=1)
+        draw_text_centered(self,"tetris",8, self.colors.GREEN, scale=2)
+        draw_text_centered(self,"press start", 21, self.colors.WHITE, scale=1)
+        draw_text_centered(self,"highscore", 32, self.colors.GREEN, scale=1)
+        draw_text_centered(self,str(self.highscore), 40, self.colors.WHITE, scale=1)
 
     def drawLevel(self):
         draw_text(self,"lvl",36,10)
