@@ -11,8 +11,8 @@
         "simulate": true
     },
     "startup": {
-        "initial_game": "test_game",
-        "available_games": ["test_game","animations","space_invaders", "draw"]  
+        "initial_game": "space_invaders",
+        "available_games": ["animations","space_invaders", "draw", "tetris", "breakout"]  
     },
 
     "tetris": {

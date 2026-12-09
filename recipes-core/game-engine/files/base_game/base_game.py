@@ -83,8 +83,10 @@ class BaseGame:
             print("[BASE] Initializing local HandTrackerClient...")
             if socket_path is None:
                 socket_path = get_hand_tracker_socket(self.config)
-            self.tracker = HandTrackerClient(socket_path=str(socket_path))
-            
+            print_hand_input = bool(debug_cfg.get("print_input", False) or debug_cfg.get("debug", False))
+            self.tracker = HandTrackerClient(socket_path=str(socket_path), debug=print_hand_input)
+        self.base_game_pause = False
+
         self.running = True
         self.publish_current_game()
 
@@ -192,7 +194,6 @@ class BaseGame:
 
         hand = hands[index]
         gesture = hand.get("gesture", Gesture.UNKNOWN.value) if isinstance(hand, dict) else Gesture.UNKNOWN.value
-        print(f"[DEBUG] Raw hand gesture for index {index}: {gesture!r}")
 
         if isinstance(gesture, Gesture):
             return gesture
@@ -257,36 +258,49 @@ class BaseGame:
                 pass
 
     def fill_rect(self, x1, y1, x2, y2, r=255, g=255, b=255):
-        """Draw a filled rectangle via the C driver."""
-        if self.led_matrix is not None:
-            try:
-                self.led_matrix.fill_rect(x1, y1, x2, y2, r, g, b)
-            except Exception:
-                pass
+        """Draw a filled rectangle via the C driver, clamped to the matrix."""
+        if self.led_matrix is None:
+            return
+
+        x1 = max(0, min(int(round(x1)), self.cols - 1))
+        x2 = max(0, min(int(round(x2)), self.cols - 1))
+        y1 = max(0, min(int(round(y1)), self.rows - 1))
+        y2 = max(0, min(int(round(y2)), self.rows - 1))
+        if x1 > x2 or y1 > y2:
+            return
+
+        try:
+            self.led_matrix.fill_rect(x1, y1, x2, y2, r, g, b)
+        except Exception:
+            pass
 
     def draw_line(self, x1, y1, x2, y2, r=255, g=255, b=255):
-        """Draw a line via the C driver."""
         if self.led_matrix is not None:
             try:
-                self.led_matrix.draw_line(int(x1), int(y1), int(x2), int(y2), r, g, b)
+                x1 = max(0, min(int(round(x1)), self.cols - 1))
+                x2 = max(0, min(int(round(x2)), self.cols - 1))
+                y1 = max(0, min(int(round(y1)), self.rows - 1))
+                y2 = max(0, min(int(round(y2)), self.rows - 1))
+                self.led_matrix.draw_line(x1, y1, x2, y2, r, g, b)
             except Exception:
                 pass
     def draw_box(self, x1, y1, x2, y2, r=255, g=255, b=255):
         """Draw a rectangle outline via the C driver."""
         if self.led_matrix is not None:
             try:
-                self.led_matrix.draw_line(int(x1), int(y1), int(x2), int(y1), r, g, b)
-                self.led_matrix.draw_line(int(x2), int(y1), int(x2), int(y2), r, g, b)
-                self.led_matrix.draw_line(int(x2), int(y2), int(x1), int(y2), r, g, b)
-                self.led_matrix.draw_line(int(x1), int(y2), int(x1), int(y1), r, g, b)
-                
+                self.draw_line(x1, y1, x2, y1, r, g, b)
+                self.draw_line(x2, y1, x2, y2, r, g, b)
+                self.draw_line(x2, y2, x1, y2, r, g, b)
+                self.draw_line(x1, y2, x1, y1, r, g, b)
             except Exception:
                 pass
     def set_led_pixel(self, x, y, r=255, g=255, b=255):
         """Write a single pixel via the C driver."""
         if self.led_matrix is not None:
             try:
-                self.led_matrix.set_pixel(int(x), int(y), r, g, b)
+                x = max(0, min(int(round(x)), self.cols - 1))
+                y = max(0, min(int(round(y)), self.rows - 1))
+                self.led_matrix.set_pixel(x, y, r, g, b)
             except Exception:
                 pass
 
@@ -315,11 +329,25 @@ class BaseGame:
     def render(self):
         """Override this to draw the game screen."""
         pass
+    def render_pause_icon(self):
+        """Render a small pause icon on the corner of the LED matrix."""
+        if self.led_matrix is None:
+            return
 
+        try:
+            self.led_matrix.draw_line(self.cols - 4, 1, self.cols - 4, 3, 255, 255, 255)
+            self.led_matrix.draw_line(self.cols - 2, 1, self.cols - 2, 3, 255, 255, 255)
+        except Exception:
+            pass
+ 
     def run(self, fps=60):
         """Main game loop shared across all games."""
         print("[BASE] Starting game loop... Press Ctrl+C to exit.")
+        if self.config.get("debug", {}).get("print_input", False):
+            source = "simulated MQTT input" if self.simulate_input_enabled else "shared hand-tracker IPC"
+            print(f"[BASE] Active hand input source: {source}")
         frame_delay = 1.0 / fps
+        poll_heartbeat = time.monotonic()
 
         try:
             while self.running:
@@ -327,15 +355,20 @@ class BaseGame:
 
                 t0 = time.monotonic()
                 hand_state = self._get_latest_hand_state()
-                if hand_state:
-                    self.handle_input(hand_state)
+                if hand_state is None:
+                    hand_state = {"type": "hand_state", "hands": []}
+
+                if self.config.get("debug", {}).get("print_input", False):
+                    print(f"[BASE] {self.__class__.__name__}.handle_input({hand_state!r})")
+                self.handle_input(hand_state)
                 input_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
 
                 delta_time = self.get_delta_time()
+                if not self.base_game_pause:
+                    self.update(delta_time)
 
-                self.update(delta_time)
                 self.publish_game_state()
 
                 update_time = time.monotonic() - t0
@@ -343,6 +376,8 @@ class BaseGame:
                 t0 = time.monotonic()
                 self.clear_led_matrix()
                 self.render()
+                if self.base_game_pause:
+                    self.render_pause_icon()
                 render_time = time.monotonic() - t0
 
                 t0 = time.monotonic()
@@ -367,6 +402,12 @@ class BaseGame:
                     )
                     self._update_debug_fps(flush_result)
 
+                if self.config.get("debug", {}).get("print_input", False):
+                    now = time.monotonic()
+                    if now - poll_heartbeat >= 1.0:
+                        print(f"[BASE] {self.__class__.__name__} loop polling hand input")
+                        poll_heartbeat = now
+
                 frame_delay = 1.0 / fps
                 remaining = frame_delay - total_time
                 if remaining > 0:
@@ -374,6 +415,9 @@ class BaseGame:
 
         except KeyboardInterrupt:
             print("\n[BASE] Stopping game...")
+        except Exception as exc:
+            print(f"[BASE] {self.__class__.__name__} loop error: {type(exc).__name__}: {exc}")
+            raise
         finally:
             self._cleanup()
 
@@ -442,5 +486,7 @@ class BaseGame:
         dt = now - self._last_delta_time
         self._last_delta_time = now
         return dt
-    def pause():
+    
+    def pause(self):
+        self.base_game_pause = not self.base_game_pause
         pass
