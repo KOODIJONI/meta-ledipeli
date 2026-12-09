@@ -34,6 +34,9 @@ class Tetris(BaseGame):
         self.rotateTime = 0
         self.lockWait = 1
         self.gameOverWaitTime = 0
+        self._game_over_delay = 3.0
+        self._countdown_remaining = 0.0
+        self._countdown_number = 3
         self.startClear = False
         self.softDrop = False
         self.gameState = "start"
@@ -123,6 +126,19 @@ class Tetris(BaseGame):
             save_high_score(self.game_name, self.score)
             self.highscore = get_high_score(self.game_name)
             self.gameOverWait()
+            return
+
+        if self.gameState == "countdown":
+            self._countdown_remaining -= max(float(dt), 0.0)
+            self._countdown_number = max(1, int(self._countdown_remaining + 0.999))
+            if self._countdown_remaining <= 0.0:
+                self.initGame(self.tetromino, self.board)
+                self.gameState = "running"
+            return
+
+        if self.gameState == "press_start":
+            return
+
         if self.gameState == "running" and not self.startClear:
             self.moveTime += 1*self.dt
             self.dropTime += (self.dropInterval*self.dt)/self.speedCurve(self.level)
@@ -152,9 +168,11 @@ class Tetris(BaseGame):
 
     def gameOverWait(self):
         self.gameOverWaitTime += 1*self.dt
-        if self.gameOverWaitTime > 8:
+        if self.gameOverWaitTime > self._game_over_delay:
             self.gameOverWaitTime = 0
-            self.gameState = "start"
+            self.started = False
+            self.start_active = False
+            self._show_start()
 
     def gestureHandler(self):
         if self.playerGesture != Gesture.POINTING:
@@ -254,6 +272,15 @@ class Tetris(BaseGame):
         if self.gameState == "start":
             self._render_start_animation()
             self.drawGameStart()
+        if self.gameState == "countdown":
+            self.drawLevel()
+            self.renderBorder(self.board)
+            self.board.render(self)
+            self.tetromino.render(self, self.tetromino.currentPiece, self.tetromino.positionX, self.tetromino.positionY, self.colorIndex[self.index+1])
+            self.tetromino.render(self, self.tetromino.nextPiece, 12, 1, self.colorIndex[self.nextIndex+1])
+            draw_text_centered(self, str(self._countdown_number), 21, self.colors.WHITE, scale=3)
+        if self.gameState == "press_start":
+            return
         if self.gameState == "over":
             self.board.render(self)
             self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
@@ -325,7 +352,9 @@ class Tetris(BaseGame):
     def start(self):
         super().start()
         self.initGame(self.tetromino, self.board)
-        self.gameState = "running"
+        self._countdown_remaining = 3.0
+        self._countdown_number = 3
+        self.gameState = "countdown"
 
 class Colors():
     def __init__(self):
