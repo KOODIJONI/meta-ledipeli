@@ -77,7 +77,7 @@ class BreakoutGame(BaseGame):
 
             paddle_center = px1 + (self.player.length - 1) / 2.0
             hit_offset = (bx - paddle_center) / (self.player.length / 2.0)
-            self.ball.dx = max(-1.2, min(1.2, hit_offset * 1.1))
+            self.ball.dx = max(-1.2, min(1.2, hit_offset * 1.1)) 
 
         # Block bounce
         for block in self.blocks:
