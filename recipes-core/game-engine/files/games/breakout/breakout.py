@@ -7,6 +7,8 @@ from .player import Player
 from .ball import Ball
 from .blocks import Block
 
+import random
+
 class BreakoutGame(BaseGame):
     def __init__(self, socket_path=None, config=None, mqtt_client=None, mqtt_broker=None, state_prefix: str = "game", tracker=None):
         super().__init__(
@@ -75,7 +77,12 @@ class BreakoutGame(BaseGame):
 
             paddle_center = px1 + (self.player.length - 1) / 2.0
             hit_offset = (bx - paddle_center) / (self.player.length / 2.0)
-            self.ball.dx = max(-1.2, min(1.2, hit_offset * 1.1))
+            new_dx = hit_offset * 1.1
+
+            if abs(new_dx) < 0.25:
+                new_dx = random.choice([-0.25, 0.25])
+
+            self.ball.dx = max(-1.2, min(1.2, new_dx))
 
         # Block bounce
         for block in self.blocks:
