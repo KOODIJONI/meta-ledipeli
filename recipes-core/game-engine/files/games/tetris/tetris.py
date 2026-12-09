@@ -56,7 +56,9 @@ class Tetris(BaseGame):
         self.colors.ORANGE,
         self.colors.GREEN,
         self.colors.RED,
-        self.colors.WHITE] 
+        self.colors.WHITE,
+        self.colors.GRAY]
+            
 
         rand.seed()
         self.index = rand.randint(0,6)
@@ -70,7 +72,7 @@ class Tetris(BaseGame):
         self.gestCallThumbsUp = True
         self.rows, self.cols = get_matrix_size(self.config)
         self.dropInterval = float(tetris_config.get("drop_interval", 1))
-        self.level = int(tetris_config.get("start_level", 1)) 
+        self.level = int(tetris_config.get("start_level", 1))
         self.dt = 0
         
     def newIndex(self):
@@ -114,6 +116,7 @@ class Tetris(BaseGame):
                 self.dropTime = 0
                 if self.drop(self.tetromino,self.board, 1, not self.softDrop) and self.softDrop:
                     self.scoreHandler(1,1)
+            self.tetromino.getGhostBounds(self.tetromino.currentPiece,self.board)
         elif self.startClear:
             self.clearHandler(self.board)
 
@@ -173,7 +176,7 @@ class Tetris(BaseGame):
             lines = board.clearRow()
             self.scoreHandler(10,self.level,lines)
             self.linesCleared += lines
-            self.startClear = False
+            self.startClear = False    
 
     def drop(self, tetromino, board, dY, wait = True):
         if not tetromino.moveY(board, dY):
@@ -224,15 +227,16 @@ class Tetris(BaseGame):
             self.drawLevel()
             self.renderBorder(self.board)
             self.board.render(self)
+            self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.ghostY,self.colorIndex[9])
             self.tetromino.render(self,self.tetromino.currentPiece,self.tetromino.positionX,self.tetromino.positionY,self.colorIndex[self.index+1])
             self.tetromino.render(self,self.tetromino.nextPiece,12,1,self.colorIndex[self.nextIndex+1])
             self.set_led_pixel(self.cursorX,self.cursorY)
 
     def drawGameStart(self):
         draw_text_centered(self,"tetris",8, self.colors.GREEN, scale=2)
-        draw_text_centered(self,"press start", 21, self.colors.WHITE, scale=1)
+        draw_text_centered(self,"press start", 21, self.colors.GREEN, scale=1)
         draw_text_centered(self,"highscore", 32, self.colors.GREEN, scale=1)
-        draw_text_centered(self,str(self.highscore), 40, self.colors.WHITE, scale=1)
+        draw_text_centered(self,str(self.highscore), 40, self.colors.GREEN, scale=1)
 
     def drawLevel(self):
         draw_text(self,"lvl",36,10)
@@ -257,5 +261,6 @@ class Colors():
         self.PURPLE = (0,255,255)
         self.ORANGE = (200,255,0)
         self.WHITE = (255,255,255)
+        self.GRAY = (200,200,200)
 
         
