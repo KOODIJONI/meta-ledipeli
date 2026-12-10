@@ -185,6 +185,7 @@ function GameSimulator() {
   const [matrixData, setMatrixData] = useState([])
   const [cycling, setCycling] = useState(false)
   const [pausing, setPausing] = useState(false)
+  const [starting, setStarting] = useState(false)
 
   const [simulateMatrix, setSimulateMatrix] = useState(false)
   const [simulateInput, setSimulateInput] = useState(false)
@@ -357,7 +358,15 @@ function GameSimulator() {
         setPausing(false)
       }
   }
-
+  const startGame = async () => {
+      try {
+        await rpcClient.call('start_game')
+      } catch (error) {
+        console.warn(`Start game failed: ${error.message}`)
+      } finally {
+        setStarting(false)
+      }
+  }
   const toggleSimulation = async (type, checked) => {
     const methodNames = {
       matrix: ['simulateMatrix', 'simulate_matrix'],
@@ -429,6 +438,9 @@ function GameSimulator() {
     </button>
       <button type="button" onClick={() => pauseGame(1)} disabled={pausing}>
       Pause 
+    </button>
+    <button type="button" onClick={() => startGame(1)} disabled={starting}>
+      Start
     </button>
   </div>
 

@@ -5,6 +5,7 @@ import { ScorePanel } from './ScorePanel.jsx'
 import { HealthPanel } from './HealthPanel.jsx'
 import { GpioControls } from './GpioControls.jsx'
 import { ColorPanel } from './ColorPanel.jsx'
+import { NextPiecePanel } from './NextPiecePanel.jsx'
 
 const CURRENT_GAME_TOPIC = 'game/current_game'
 
@@ -112,6 +113,13 @@ function GamePage() {
       <GpioControls
         controls={gameData?.gpio_controls}
       />
+
+      {gameData?.nextPiece && (
+        <NextPiecePanel
+          piece={gameData.nextPiece}
+          color={gameData.nextPieceColor}
+        />
+      )}
 
       <details className="game-data">
         <summary>Raw game data</summary>

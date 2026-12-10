@@ -236,6 +236,7 @@ class Draw(BaseGame):
                 "button_1": "previous game",
                 "button_2": "next game",
                 "button_3": "clear canvas",
+                "button_4": "start game",
             },
         })
 
