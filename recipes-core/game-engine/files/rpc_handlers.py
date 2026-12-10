@@ -18,6 +18,7 @@ class GameRpcHandlers:
             "simulate_input": self.set_input_simulation,
             "cycle_game": self.cycle_game,
             "pause_game": self.pause_game,
+            "start_game": self.start_game,
             "set_brightness": self.set_matrix_brightness,
         }
 
@@ -119,3 +120,6 @@ class GameRpcHandlers:
     
     def pause_game(self, params):
         self.manager.toggle_pause()
+
+    def start_game(self, params):
+        self.manager.start_game()
