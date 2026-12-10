@@ -1,4 +1,5 @@
 from collections import deque
+import math
 
 class Ball():
     def __init__(self, startpos):
@@ -10,7 +11,7 @@ class Ball():
         self.dy = 0
         self.speed = 25  # 15 = slow, 25 = medium, 35 = fast
         self.is_launched = False
-        self.trail = deque(maxlen=10)
+        self.trail = deque(maxlen=25)
 
     def follow_player(self, player):
         self.x = float(player.x + (player.length // 2))
@@ -37,10 +38,11 @@ class Ball():
         return ix, iy, ix, iy
 
     def draw(self, game):
-        # Draw older trail pixels first with fading brightness
+
         trail_len = len(self.trail)
         for i, (tx, ty) in enumerate(self.trail):
-            fade = (i + 1) / (trail_len + 1) * 0.9  # Brightness for trail
+            normalized = i / max(trail_len - 1, 1)
+            fade = normalized ** 4 * 0.5  # Exponential growth
             r = int(self.trail_color[0] * fade)
             g = int(self.trail_color[1] * fade)
             b = int(self.trail_color[2] * fade)
