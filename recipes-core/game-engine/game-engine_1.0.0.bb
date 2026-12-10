@@ -27,8 +27,6 @@ SYSTEMD_SERVICE:${PN} = "game-engine.service"
 RDEPENDS:${PN} += "python3"
 
 FILES:${PN} += "${bindir}/game-engine ${sysconfdir}/game-engine ${systemd_unitdir}/system/game-engine.service"
-
-
 do_install() {
     install -d ${D}${bindir}/game-engine
     install -m 0755 ${WORKDIR}/main.py ${D}${bindir}/game-engine/main.py
@@ -41,18 +39,25 @@ do_install() {
     cp -r ${WORKDIR}/games ${D}${bindir}/game-engine/
     cp -r ${WORKDIR}/base_game ${D}${bindir}/game-engine/
 
-    # Create assets directory and selectively install screensaver 0 through 10
+    # Create assets directory and selectively install screensaver 0 through 99
     install -d ${D}${bindir}/game-engine/assets
-    for i in $(seq 0 50); do
+    for i in $(seq 0 99); do
         if [ -f "${WORKDIR}/assets/screensaver_${i}.bin" ]; then
             install -m 0644 ${WORKDIR}/assets/screensaver_${i}.bin ${D}${bindir}/game-engine/assets/
         fi
     done
-    
-    install -m 0644 ${WORKDIR}/assets/draw.bin ${D}${bindir}/game-engine/assets/
+
+    install -d ${D}${bindir}/game-engine/assets/draw
+    install -d ${D}${bindir}/game-engine/assets/tetris
+    install -m 0644 ${WORKDIR}/assets/draw/draw.bin ${D}${bindir}/game-engine/assets/draw/
+    install -m 0644 ${WORKDIR}/assets/tetris/tetris.bin ${D}${bindir}/game-engine/assets/tetris/
+    install -d ${D}${bindir}/game-engine/assets/breakout
+    install -m 0644 ${WORKDIR}/assets/breakout/breakout.bin ${D}${bindir}/game-engine/assets/breakout/
+
     install -d ${D}${sysconfdir}/game-engine
     install -m 0644 ${WORKDIR}/config/game_engine.json ${D}${sysconfdir}/game-engine/game_engine.json
 
     install -d ${D}${systemd_unitdir}/system
     install -m 0644 ${WORKDIR}/game-engine.service ${D}${systemd_unitdir}/system/game-engine.service
 }
+

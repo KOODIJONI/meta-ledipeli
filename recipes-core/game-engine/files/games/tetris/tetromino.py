@@ -1,9 +1,10 @@
 class Tetromino():
     def __init__(self):
-        self.startX = 5
-        self.startY = 0
+        self.startX = 3
+        self.startY = -1
         self.positionX = self.startX
         self.positionY = self.startY
+        self.ghostY = self.startY
         self.pieceList = self.initList()
         self.nextPiece = None
         self.currentPiece = None
@@ -54,7 +55,7 @@ class Tetromino():
                 if piece[py][px] != 0:
                     pixelX = x + px
                     pixelY = y + py
-                    if board.grid[pixelY][pixelX] != 0:
+                    if pixelY >= 0 and board.grid[pixelY][pixelX] != 0:
                         return False
         return True
 
@@ -96,6 +97,13 @@ class Tetromino():
         else:
             return False
 
+    def getGhostBounds(self, piece, board):
+        for y in range(self.positionY,board.rows):
+            if self.inBounds(piece,self.positionX,y,board):
+                if not self.canFit(piece,board,self.positionX,y):
+                    return
+                self.ghostY = y
+
     def rotate(self, board, index):
         if index == 1:
             return self.currentPiece
@@ -120,7 +128,7 @@ class Tetromino():
                         return rotated
         return self.currentPiece
 
-    def render(self,game,piece,x,y,color):
+    def render(self,game,piece,x,y,color,brightness=0):
         if game.scale != 1:
             currentPiece = [[val for val in row for _ in range(game.scale)] for row in piece for _ in range(game.scale)]
         else:

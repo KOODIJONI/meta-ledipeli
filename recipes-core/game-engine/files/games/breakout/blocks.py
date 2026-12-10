@@ -1,13 +1,11 @@
 
 class Block:
-    def __init__(self, x, y, width=4, height=2, r=255, g=100, b=0):
+    def __init__(self, x, y, width=4, height=2,r=255 ,g=100, b=0):
         self.x = x
         self.y = y
         self.width = width
         self.height = height
-        self.r = r
-        self.g = g
-        self.b = b
+        self.color = (r,g,b)
         self.alive = True
 
     def get_bounds(self):
@@ -16,4 +14,4 @@ class Block:
     def draw(self, game):
         if self.alive:
             x1, y1, x2, y2 = self.get_bounds()
-            game.fill_rect(x1, y1, x2, y2, self.r, self.g, self.b)
+            game.fill_rect(x1, y1, x2, y2, self.color[0], self.color[1], self.color[2])

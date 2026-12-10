@@ -21,6 +21,7 @@ class Animations(BaseGame):
         print(f"[AnimationsGame] Loading background animation: {path}")
         self.anim_player.set_animation_path(path)
         self.init_animations()
+        self.started=True
 
     def handle_input(self, hand_state):
         """No hand tracking needed for a pure animation player."""
@@ -97,3 +98,17 @@ class Animations(BaseGame):
             next_path = self.animations[self.current_anim_index]
             print(f"[AnimationsGame] Switching animation to: {next_path}")
             self.anim_player.set_animation_path(next_path)
+            
+    def publish_game_state(self):
+        """Publish the current game state to MQTT."""
+        publish_game_data_dump = {
+            "game": "animations",
+            "state": self.game_state,
+            "gpio_controls": {
+                "button_1": "previous game",
+                "button_2": "next game",
+                "button_3": "reset game",
+                "button_4": "start game",
+            },
+        }
+        self.publish_game_data_dump(publish_game_data_dump)

@@ -7,7 +7,7 @@ from .collisions import check_collisions
 from .projectile import Projectile
 from .count_down import Countdown
 
-from base_game.text_renderer import draw_text_centered
+from base_game.text_renderer import draw_text_centered, draw_text
 from base_game.score_handler import save_high_score, get_high_score
 
 import time
@@ -64,6 +64,8 @@ class space_invaders(BaseGame):
         self._game_over_time = 0.0
         self._title_duration = 3.0
         self._title_start = 0.0
+        self.level = 1
+        self.max_level = 10
         self.reset_game(start_countdown=False)
         self._show_title()  
                 
@@ -74,7 +76,7 @@ class space_invaders(BaseGame):
     def handle_input(self, hand_state):
         pos = self.get_hand_position(hand_state, index=0)
         if pos is not None:
-            print(f"[SpaceInvaders] Hand position: {pos}")  
+            print(f"[SpaceInvaders] Hand position: {pos}")
             norm_x, norm_y = pos
             self.cursor_x = min(max(int(norm_x * self.cols), 0), self.cols - 1 - self.player.size_x)
             self.cursor_y = min(max(int(norm_y * self.rows), 0), self.rows - 1)
@@ -84,13 +86,17 @@ class space_invaders(BaseGame):
 
         gesture = self.get_hand_gesture(hand_state, index=0)
 
-        if self.state == "playing" and gesture == Gesture.POINTING:
+        if self.state == "playing":
             self.player.shoot()
 
-        elif self.state == "game_over" and time.monotonic() - self._game_over_time > 1.0:
-            self.reset_game(start_countdown=True)
-
         self._prev_gesture = gesture
+
+    def _configure_difficulty(self) -> None:
+        level_index = max(0, min(self.level - 1, self.max_level - 1))
+        self.formation.base_speed = 8.0 + level_index * 1.5
+        self.formation.speed_boost = 12.0 + level_index * 1.0
+        self.formation.fire_interval = max(0.45, 1.4 - level_index * 0.09)
+        self.formation._fire_timer = min(self.formation._fire_timer, self.formation.fire_interval)
 
     def update(self,dt: float):
 
@@ -102,10 +108,18 @@ class space_invaders(BaseGame):
         
         if self.state == "game_over":
             self.publish_game_state()
+            if time.monotonic() - self._game_over_time >= 3.0:
+                self.started = False
+                self.start_active = False
+                self.reset_game(start_countdown=False)
+                self._show_title()
+            return
+
+        if self.state == "press_start":
             return
 
         if self.state == "countdown":
-            if not self.countdown.update(0.0167):
+            if not self.countdown.update(dt):
                 self.state = "playing"
             return
 
@@ -114,7 +128,9 @@ class space_invaders(BaseGame):
         self.formation.update(0.0107, on_enemy_shoot=self._spawn_enemy_bullet)
 
         if self.formation.all_cleared:
+            self.level = min(self.level + 1, self.max_level)
             self.formation.spawn()
+            self._configure_difficulty()
 
         if self.formation.has_reached_row(self.player.y):
             self.publish_game_state()
@@ -141,7 +157,7 @@ class space_invaders(BaseGame):
                 x=x,
                 y=y,
                 vx=0.0,
-                vy=16.0,       # positive moves downward toward the player
+                vy=min(16.0 + (self.level - 1) * 2.0, 34.0),       # positive moves downward toward the player
                 owner="alien",
                 color=(255, 70, 70),
                 length=2,
@@ -158,6 +174,9 @@ class space_invaders(BaseGame):
             self._render_game_over()
             return
 
+        if self.state == "press_start":
+            return
+
         self.player.draw(self)
         self.player.draw_projectiles(self)
         self.formation.draw(self)
@@ -166,17 +185,20 @@ class space_invaders(BaseGame):
         self.player.draw_lifes(self)
         if self.state == "countdown":
             self.countdown.draw(self)
+        self.render_score()
             
 
     def reset_game(self, start_countdown: bool = False) -> None:
         save_high_score(self.game_name, self.score)
         self.score = 0
+        self.level = 1
         self.lives = self.max_lives
         self.enemy_bullets = []
         self.player.x = max(0, min(self.cols // 2, self.cols - 1 - self.player.size_x))
         for proj in self.player.pool:
             proj.active = False
         self.formation.spawn()
+        self._configure_difficulty()
 
         if start_countdown:
             self.countdown.start(3.0)
@@ -184,6 +206,10 @@ class space_invaders(BaseGame):
         else:
             self.countdown.stop()
             self.state = "playing"
+
+    def start(self):
+        super().start()
+        self.reset_game(start_countdown=True)
 
     def _on_player_hit(self, player, proj):
         self.lives -= 1
@@ -197,8 +223,8 @@ class space_invaders(BaseGame):
     def _render_game_name(self):
         draw_text_centered(self, "SPACE", 3,  (255, 60, 60), scale=2)
         draw_text_centered(self, "INVADERS", 15, (255, 60, 60), scale=1)
-        draw_text_centered(self, "HIGHSCORE", 34, (255, 220, 60), scale=1)
-        draw_text_centered(self, str(get_high_score(self.game_name)), 41, (255, 220, 60))
+        draw_text_centered(self, "HIGHSCORE", 24, (255, 220, 60), scale=1)
+        draw_text_centered(self, str(get_high_score(self.game_name)), 30, (255, 220, 60))
 
     def _render_game_over(self):
         draw_text_centered(self, "GAME", 3,  (255, 60, 60), scale=3)
@@ -211,26 +237,22 @@ class space_invaders(BaseGame):
             "high_score": self.high_score,
             "lives": self.lives,
             "max_lives": self.max_lives,
+            "level": self.level,
+            "max_level": self.max_level,
             "player": {
                 "x": self.player.x,
                 "y": self.player.y,
                 "gesture": self._prev_gesture.name,
             },
             "state" : self.state,
-            "gesture_controls": {
-                Gesture.POINTING.name: "shoot",
-            },
             "gpio_controls": {
                 "button_1": "previous game",
                 "button_2": "next game",
                 "button_3": "pause/resume",
+                "button_4": "start game",
             },
         }
         self.publish_game_data_dump(publish_game_data_dump)
-                    
 
-
-def draw(self, game):
-    x1,y1,x2,y2 = self.get_bounds()
-
-    game_instance = game.fill_rect(x1,x1)
+    def render_score(self):
+        draw_text(self, f"{self.score}", self.cols - 15, self.rows - 5, (255, 220, 60), scale=1)
