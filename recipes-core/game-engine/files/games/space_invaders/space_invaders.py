@@ -12,6 +12,8 @@ from base_game.score_handler import save_high_score, get_high_score
 
 import time
 
+SPACE_INVADERS_ANIM_PATH = "/bin/game-engine/assets/space_invaders/space_invaders.bin"
+
 class space_invaders(BaseGame):
     def __init__(
             self,
@@ -64,6 +66,10 @@ class space_invaders(BaseGame):
         self._game_over_time = 0.0
         self._title_duration = 3.0
         self._title_start = 0.0
+        self._title_anim_fps = 15.0
+        self._last_title_frame_time = 0.0
+        self._current_title_frame = None
+        self._title_easing_out = False
         self.level = 1
         self.max_level = 10
         self.reset_game(start_countdown=False)
@@ -72,6 +78,15 @@ class space_invaders(BaseGame):
     def _show_title(self):
         self.state = "title"
         self._title_start = time.monotonic()
+        self._last_title_frame_time = self._title_start
+        self._title_easing_out = False
+
+        if getattr(self, "anim_player", None) is not None:
+            self.anim_player.set_animation_path(SPACE_INVADERS_ANIM_PATH)
+            self.anim_player.current_idx = 0
+            self.anim_player.set_brightness(0.0)
+            self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=1)
+            self._current_title_frame = self.anim_player.get_next_frame()
 
     def handle_input(self, hand_state):
         pos = self.get_hand_position(hand_state, index=0)
@@ -101,7 +116,14 @@ class space_invaders(BaseGame):
     def update(self,dt: float):
 
         if self.state == "title":
-            if time.monotonic() - self._title_start >= self._title_duration:
+            elapsed = time.monotonic() - self._title_start
+
+            if elapsed >= self._title_duration - 1.0 and not self._title_easing_out:
+                self._title_easing_out = True
+                if getattr(self, "anim_player", None) is not None:
+                    self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=0.3)
+
+            if elapsed >= self._title_duration:
                 self.countdown.start(3.0)
                 self.state = "countdown"
             return
@@ -167,6 +189,7 @@ class space_invaders(BaseGame):
     def render(self):
         
         if self.state == "title":
+            self._render_title_animation()
             self._render_game_name()
             return
 
@@ -221,10 +244,9 @@ class space_invaders(BaseGame):
         self._game_over_time = time.monotonic()
 
     def _render_game_name(self):
-        draw_text_centered(self, "SPACE", 3,  (255, 60, 60), scale=2)
-        draw_text_centered(self, "INVADERS", 15, (255, 60, 60), scale=1)
-        draw_text_centered(self, "HIGHSCORE", 24, (255, 220, 60), scale=1)
-        draw_text_centered(self, str(get_high_score(self.game_name)), 30, (255, 220, 60))
+        r, g, b = (255, 255, 255)
+        draw_text_centered(self, "SPACE", 13,  (r, g, b), scale=2)
+        draw_text_centered(self, "INVADERS", 25, (r, g, b), scale=1)
 
     def _render_game_over(self):
         draw_text_centered(self, "GAME", 3,  (255, 60, 60), scale=3)
@@ -256,3 +278,42 @@ class space_invaders(BaseGame):
 
     def render_score(self):
         draw_text(self, f"{self.score}", self.cols - 15, self.rows - 5, (255, 220, 60), scale=1)
+
+    def _draw_bin_frame(self, frame_bytes: bytes | None):
+        if not frame_bytes or len(frame_bytes) < self.cols * self.rows * 3:
+            return
+
+        idx = 0
+        for y in range(self.rows):
+            for x in range(self.cols):
+                g = frame_bytes[idx]
+                r = frame_bytes[idx + 1]
+                b = frame_bytes[idx + 2]
+                idx += 3
+                if r or g or b:
+                    self.set_led_pixel(x, y, r, g, b)
+
+    def _render_title_animation(self):
+        if getattr(self, "anim_player", None) is None:
+            print("[SpaceInvaders] No animation player!")
+            return
+
+        now = time.monotonic()
+        frame_interval = 1.0 / self._title_anim_fps
+
+        if now - self._last_title_frame_time >= frame_interval:
+            self._current_title_frame = self.anim_player.get_next_frame()
+            self._last_title_frame_time = now
+
+            if self._current_title_frame is None:
+                print("[SpaceInvaders] Frame is None!")
+                return
+
+            print(
+                "[SpaceInvaders] Frame size:",
+                len(self._current_title_frame),
+                "Expected:",
+                self.cols * self.rows * 3
+            )
+
+        self._draw_bin_frame(self._current_title_frame)
