@@ -190,7 +190,7 @@ class Tetris(BaseGame):
             self.tetromino.currentPiece = self.tetromino.rotate(self.board, self.index)
             self.rotateTime = 0
             
-        if self.playerGesture == Gesture.THUMBS_UP:
+        if self.playerGesture == Gesture.VICTORY:
             self.softDrop = True
             self.dropTime += 8 * self.dt
         else:
@@ -263,7 +263,7 @@ class Tetris(BaseGame):
             },
             "gesture_controls": {
                 Gesture.POINTING.name: "rotate piece",
-                Gesture.THUMBS_UP.name: "soft drop piece",
+                Gesture.VICTORY.name: "soft drop piece",
             },
             "gpio_controls": {
                 "button_1": "previous game",
