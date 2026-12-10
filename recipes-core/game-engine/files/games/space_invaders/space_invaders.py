@@ -111,10 +111,18 @@ class space_invaders(BaseGame):
         
         if self.state == "game_over":
             self.publish_game_state()
+            if time.monotonic() - self._game_over_time >= 3.0:
+                self.started = False
+                self.start_active = False
+                self.reset_game(start_countdown=False)
+                self._show_title()
+            return
+
+        if self.state == "press_start":
             return
 
         if self.state == "countdown":
-            if not self.countdown.update(dt*1.5):
+            if not self.countdown.update(dt):
                 self.state = "playing"
             return
 
@@ -169,6 +177,9 @@ class space_invaders(BaseGame):
             self._render_game_over()
             return
 
+        if self.state == "press_start":
+            return
+
         self.player.draw(self)
         self.player.draw_projectiles(self)
         self.formation.draw(self)
@@ -200,7 +211,7 @@ class space_invaders(BaseGame):
 
     def start(self):
         super().start()
-        self.reset_game(start_countdown=False)
+        self.reset_game(start_countdown=True)
 
     def _on_player_hit(self, player, proj):
         self.lives -= 1
@@ -243,13 +254,9 @@ class space_invaders(BaseGame):
                 "button_1": "previous game",
                 "button_2": "next game",
                 "button_3": "pause/resume",
+                "button_4": "start game",
             },
         }
         self.publish_game_data_dump(publish_game_data_dump)
                     
 
-
-def draw(self, game):
-    x1,y1,x2,y2 = self.get_bounds()
-
-    game_instance = game.fill_rect(x1,x1)

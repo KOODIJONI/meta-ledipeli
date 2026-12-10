@@ -39,6 +39,10 @@ class BreakoutGame(BaseGame):
         self._last_start_anim_frame = 0.0
         self._current_start_frame = None
         self._start_easing_out = False
+        self._game_over_time = 0.0
+        self._game_over_delay = 3.0
+        self._countdown_remaining = 0.0
+        self._countdown_number = 3
         self.create_blocks()
         self._show_start_animation()
 
@@ -82,6 +86,28 @@ class BreakoutGame(BaseGame):
                     self.anim_player.toggle_brightness(duration=1.0, low=0.0, high=0.3)
 
             if elapsed >= self._start_duration:
+                self.game_state = 2
+                self.ball.follow_player(self.player)
+            return
+
+        if self.game_state == 4:
+            if self._game_over_time == 0.0:
+                self._game_over_time = time.monotonic()
+            elif time.monotonic() - self._game_over_time >= self._game_over_delay:
+                self._game_over_time = 0.0
+                self.started = False
+                self.start_active = False
+                self._show_start_animation()
+            self.check_game_state()
+            return
+
+        if self.game_state == 5:
+            return
+
+        if self.game_state == 6:
+            self._countdown_remaining -= max(float(dt), 0.0)
+            self._countdown_number = max(1, int(self._countdown_remaining + 0.999))
+            if self._countdown_remaining <= 0.0:
                 self.game_state = 2
                 self.ball.follow_player(self.player)
             return
@@ -180,8 +206,6 @@ class BreakoutGame(BaseGame):
             save_high_score(self.game_name,self.score)
             self.highscore = get_high_score(self.game_name)
             self.ball.follow_player(self.player)
-            if self.gesture == Gesture.OPEN:
-                self.reset_game()
             self.publish_game_state()
 
     def check_block_state(self):
@@ -197,7 +221,10 @@ class BreakoutGame(BaseGame):
             "high_score": get_high_score(self.game_name),
             "combo": self.combo,
             "lives": self.player.health,
-            "state": self.game_state
+            "state": self.game_state,
+            "gesture_controls": {
+            Gesture.POINTING.name: "shoot",
+            }
         }
         self.publish_game_data_dump(publish_game_data_dump)
 
@@ -207,7 +234,7 @@ class BreakoutGame(BaseGame):
         self.ball.is_launched = False
         self.ball.follow_player(self.player)
         self.create_blocks()
-        self.game_state = 1  # Wait on paddle before launching
+        self.game_state = 6
 
     def render_score(self):
         score_text = f"{self.score}"
@@ -265,6 +292,18 @@ class BreakoutGame(BaseGame):
             draw_text_centered(self, f"{self.score}", self.rows // 2 + 4, color=(255, 255, 255), scale=1, spacing=1)
             return
 
+        if self.game_state == 5:
+            return
+
+        if self.game_state == 6:
+            for block in self.blocks:
+                if block.alive:
+                    block.draw(self)
+            self.ball.draw(self)
+            self.player.draw(self)
+            draw_text_centered(self, str(self._countdown_number), self.rows // 2 - 2, color=(255, 220, 60), scale=3, spacing=1)
+            return
+
         if self.game_state in (2, 3):
             for block in self.blocks:
                 if block.alive:
@@ -310,5 +349,6 @@ class BreakoutGame(BaseGame):
 
     def start(self):
         super().start()
-        self.game_state = 2
-        self.ball.follow_player(self.player)
+        self.reset_game()
+        self._countdown_remaining = 3.0
+        self._countdown_number = 3
