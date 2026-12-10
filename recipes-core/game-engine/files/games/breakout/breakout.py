@@ -224,7 +224,13 @@ class BreakoutGame(BaseGame):
             "state": self.game_state,
             "gesture_controls": {
             Gesture.POINTING.name: "shoot",
-            }
+            },
+            "gpio_controls": {
+                "button_1": "previous game",
+                "button_2": "next game",
+                "button_3": "reset game",
+                "button_4": "start game",
+            },
         }
         self.publish_game_data_dump(publish_game_data_dump)
 

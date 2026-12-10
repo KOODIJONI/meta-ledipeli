@@ -247,9 +247,6 @@ class space_invaders(BaseGame):
                 "gesture": self._prev_gesture.name,
             },
             "state" : self.state,
-            "gesture_controls": {
-                Gesture.POINTING.name: "shoot",
-            },
             "gpio_controls": {
                 "button_1": "previous game",
                 "button_2": "next game",
