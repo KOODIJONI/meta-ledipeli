@@ -208,12 +208,16 @@ class Tetris(BaseGame):
             self.level += 1
 
     def clearHandler(self, board):
-        self.clearTime += 1 * self.dt
-        if self.clearTime > 0.5:
-            self.clearTime = 0
+        duration = 0.5
+        self.clearTime += max(float(self.dt), 0.0)
+        progress = min(self.clearTime / duration, 1.0)
+        board.animateRowClear(progress)
+
+        if progress >= 1.0:
             lines = board.clearRow()
-            self.scoreHandler(10,self.level,lines)
+            self.scoreHandler(10, self.level, lines)
             self.linesCleared += lines
+            self.clearTime = 0
             self.startClear = False    
 
     def drop(self, tetromino, board, dY, wait = True):

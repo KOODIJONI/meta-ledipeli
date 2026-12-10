@@ -25,12 +25,34 @@ class Board():
         else:
             return False
 
+    def animateRowClear(self, progress):
+        """Clear highlighted rows from the center toward both borders."""
+        progress = max(0.0, min(progress, 1.0))
+        progress = progress * progress * (3.0 - 2.0 * progress)
+
+        center = (self.cols - 1) / 2.0
+        max_distance = center + 0.5
+        clear_distance = max_distance * progress
+
+        for y in self.fullRows:
+            for x in range(self.cols):
+                if abs(x - center) <= clear_distance:
+                    self.grid[y][x] = 0
+
     def clearRow(self):
         lines = len(self.fullRows)
-        for y in self.fullRows:
-            for rY in range(y, 0, -1):
-                for x in range(self.cols):
-                    self.grid[rY][x] = self.grid[rY-1][x]
+        full_rows = set(self.fullRows)
+
+        remaining = [
+            row.copy()
+            for y, row in enumerate(self.grid)
+            if y not in full_rows
+        ]
+
+        while len(remaining) < self.rows:
+            remaining.insert(0, [0 for _ in range(self.cols)])
+
+        self.grid = remaining
         self.fullRows.clear()
         return lines
     def render(self, game):
