@@ -7,7 +7,7 @@ from .collisions import check_collisions
 from .projectile import Projectile
 from .count_down import Countdown
 
-from base_game.text_renderer import draw_text_centered
+from base_game.text_renderer import draw_text_centered, draw_text
 from base_game.score_handler import save_high_score, get_high_score
 
 import time
@@ -76,7 +76,7 @@ class space_invaders(BaseGame):
     def handle_input(self, hand_state):
         pos = self.get_hand_position(hand_state, index=0)
         if pos is not None:
-            print(f"[SpaceInvaders] Hand position: {pos}")  
+            print(f"[SpaceInvaders] Hand position: {pos}")
             norm_x, norm_y = pos
             self.cursor_x = min(max(int(norm_x * self.cols), 0), self.cols - 1 - self.player.size_x)
             self.cursor_y = min(max(int(norm_y * self.rows), 0), self.rows - 1)
@@ -86,11 +86,8 @@ class space_invaders(BaseGame):
 
         gesture = self.get_hand_gesture(hand_state, index=0)
 
-        if self.state == "playing" and gesture == Gesture.POINTING:
+        if self.state == "playing":
             self.player.shoot()
-
-        elif self.state == "game_over" and time.monotonic() - self._game_over_time > 1.0:
-            self.reset_game(start_countdown=True)
 
         self._prev_gesture = gesture
 
@@ -188,6 +185,7 @@ class space_invaders(BaseGame):
         self.player.draw_lifes(self)
         if self.state == "countdown":
             self.countdown.draw(self)
+        self.render_score()
             
 
     def reset_game(self, start_countdown: bool = False) -> None:
@@ -247,9 +245,6 @@ class space_invaders(BaseGame):
                 "gesture": self._prev_gesture.name,
             },
             "state" : self.state,
-            "gesture_controls": {
-                Gesture.POINTING.name: "shoot",
-            },
             "gpio_controls": {
                 "button_1": "previous game",
                 "button_2": "next game",
@@ -258,5 +253,6 @@ class space_invaders(BaseGame):
             },
         }
         self.publish_game_data_dump(publish_game_data_dump)
-                    
 
+    def render_score(self):
+        draw_text(self, f"{self.score}", self.cols - 15, self.rows - 5, (255, 220, 60), scale=1)

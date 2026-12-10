@@ -52,15 +52,31 @@ class Player:
         rows = game.rows
         max_lives = max(3, int(getattr(game, "max_lives", 3)))
         lives = max(0, int(getattr(game, "lives", 0)))
-        y = rows - 2
+        y = rows - 5
 
         for heart in range(max_lives):
-            x = 2 + heart * 5
+            x = 1 + heart * 6
             if heart < lives:
-                # Active life: bright red/pink
-                color = (255, 60, 80)
+                self.draw_heart(x, y, game)
             else:
                 # Lost life: dim dark red/gray
-                color = (45, 10, 15)
+                game.set_led_pixel(x,y,45, 10, 15)
 
-            game.set_led_pixel(x, y, color[0], color[1], color[2])
+
+    def draw_heart(self, x, y, game):
+
+        # Base heart shape
+        game.fill_rect(x, y, x + 4, y + 4, 247, 133, 177)
+
+        # Left side cutouts
+        game.set_led_pixel(x, y, 0, 0, 0)
+        game.set_led_pixel(x + 2, y, 0, 0, 0)
+        game.set_led_pixel(x, y + 3, 0, 0, 0)
+        game.set_led_pixel(x, y + 4, 0, 0, 0)
+        game.set_led_pixel(x + 1, y + 4, 0, 0, 0)
+
+        # Right side cutouts
+        game.set_led_pixel(x + 4, y, 0, 0, 0)
+        game.set_led_pixel(x + 4, y + 3, 0, 0, 0)
+        game.set_led_pixel(x + 3, y + 4, 0, 0, 0)
+        game.set_led_pixel(x + 4, y + 4, 0, 0, 0)
