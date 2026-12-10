@@ -164,7 +164,7 @@ class Tetris(BaseGame):
         if self.playerGesture == Gesture.POINTING and self.gestCallPointing:
             self.rotateTime = 1
             self.gestCallPointing = False
-        elif self.playerGesture == Gesture.POINTING:
+        elif self.playerGesture == Gesture.POINTING: 
             self.rotateTime += 1 * self.dt
 
         if self.rotateTime > 0.5: 
