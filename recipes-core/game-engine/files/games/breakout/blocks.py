@@ -1,11 +1,11 @@
 
 class Block:
-    def __init__(self, x, y, width=4, height=2, g=100, r=255, b=0):
+    def __init__(self, x, y, width=4, height=2,r=255 ,g=100, b=0):
         self.x = x
         self.y = y
         self.width = width
         self.height = height
-        self.color = (g,r,b)
+        self.color = (r,g,b)
         self.alive = True
 
     def get_bounds(self):

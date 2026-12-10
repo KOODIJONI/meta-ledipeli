@@ -4,7 +4,7 @@ class Ball():
     def __init__(self, startpos):
         self.x = float(startpos[0])
         self.y = float(startpos[1])
-        self.color = (0,255,0)
+        self.color = (255,0,0)
         self.trail_color = (255, 255, 255)
         self.dx = 0
         self.dy = 0
