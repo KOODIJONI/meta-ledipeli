@@ -8,8 +8,8 @@ from .player import Player
 from .ball import Ball
 from .blocks import Block
 
+import random
 BREAKOUT_ANIM_PATH = "/bin/game-engine/assets/breakout/breakout.bin"
-
 
 class BreakoutGame(BaseGame):
     def __init__(self, socket_path=None, config=None, mqtt_client=None, mqtt_broker=None, state_prefix: str = "game", tracker=None):
@@ -117,7 +117,12 @@ class BreakoutGame(BaseGame):
 
             paddle_center = px1 + (self.player.length - 1) / 2.0
             hit_offset = (bx - paddle_center) / (self.player.length / 2.0)
-            self.ball.dx = max(-1.2, min(1.2, hit_offset * 1.1)) 
+            new_dx = hit_offset * 1.1
+
+            if abs(new_dx) < 0.25:
+                new_dx = random.choice([-0.25, 0.25])
+
+            self.ball.dx = max(-1.2, min(1.2, new_dx))
 
         # Block bounce
         for block in self.blocks:
@@ -213,7 +218,7 @@ class BreakoutGame(BaseGame):
         y1 = self.rows - 8
         x2 = self.cols - 1
         y2 = self.rows - 1
-        self.fill_rect(x1, y1, x2, y2, 0, 155, 10)
+        self.fill_rect(x1, y1, x2, y2, 155, 0, 10)
         self.fill_rect(x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0, 0, 0)
 
     def _draw_bin_frame(self, frame_bytes: bytes | None):
@@ -256,7 +261,7 @@ class BreakoutGame(BaseGame):
             return
 
         if self.game_state == 4:
-            draw_text_centered(self, "game over", self.rows // 2 - 4, color=(255, 50, 50), scale=1, spacing=1)
+            draw_text_centered(self, "game over", self.rows // 2 - 4, color=(50, 255, 50), scale=1, spacing=1)
             draw_text_centered(self, f"{self.score}", self.rows // 2 + 4, color=(255, 255, 255), scale=1, spacing=1)
             return
 
@@ -277,12 +282,12 @@ class BreakoutGame(BaseGame):
         num_rows = 6
 
         row_colors = [
-            (50, 255, 50),   # Red
-            (165, 255, 0),   # Orange
+            (255, 50, 50),   # Red
+            (255, 165, 0),   # Orange
             (255, 255, 0),   # Yellow
-            (240, 0, 0),     # Green
+            (0, 240, 0),     # Green
             (0, 0, 255),     # Blue
-            (255, 0, 255)    # Cyan
+            (0, 255, 255)    # Cyan
         ]
 
         for row in range(num_rows):
@@ -296,8 +301,8 @@ class BreakoutGame(BaseGame):
                         y,
                         width=block_width,
                         height=block_height,
-                        g=color[0],
-                        r=color[1],
+                        r=color[0],
+                        g=color[1],
                         b=color[2],
                     )
                 )
