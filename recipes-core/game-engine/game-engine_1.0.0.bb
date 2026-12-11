@@ -51,8 +51,13 @@ do_install() {
     install -d ${D}${bindir}/game-engine/assets/tetris
     install -m 0644 ${WORKDIR}/assets/draw/draw.bin ${D}${bindir}/game-engine/assets/draw/
     install -m 0644 ${WORKDIR}/assets/tetris/tetris.bin ${D}${bindir}/game-engine/assets/tetris/
+
     install -d ${D}${bindir}/game-engine/assets/breakout
     install -m 0644 ${WORKDIR}/assets/breakout/breakout.bin ${D}${bindir}/game-engine/assets/breakout/
+
+    install -d ${D}${bindir}/game-engine/assets/space_invaders
+    install -m 0644 ${WORKDIR}/assets/space_invaders/space_invaders.bin ${D}${bindir}/game-engine/assets/space_invaders/
+
 
     install -d ${D}${sysconfdir}/game-engine
     install -m 0644 ${WORKDIR}/config/game_engine.json ${D}${sysconfdir}/game-engine/game_engine.json

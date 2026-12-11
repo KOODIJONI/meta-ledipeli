@@ -1,5 +1,6 @@
 import os
 import threading
+import time
 from base_game.base_game import BaseGame
 
 
@@ -14,6 +15,8 @@ class Animations(BaseGame):
             tracker=tracker
         )
         self._anim_lock = threading.Lock()
+        self._pause_cooldown = 0.25
+        self._last_pause_time = 0.0
         print(f"[AnimationsGame] Initialized matrix grid size: {self.rows} rows x {self.cols} cols")
 
         engine_cfg = self.config.get("engine", {}) if isinstance(self.config, dict) else {}
@@ -59,7 +62,18 @@ class Animations(BaseGame):
         super()._cleanup()
 
     def pause(self):
-        self.cycle_animation()
+        current_time = time.monotonic()
+        if current_time - self._last_pause_time < self._pause_cooldown:
+            return
+        self._last_pause_time = current_time
+        self.cycle_animation(-1)
+
+    def start(self):
+        current_time = time.monotonic()
+        if current_time - self._last_pause_time < self._pause_cooldown:
+            return
+        self._last_pause_time = time.monotonic()
+        self.cycle_animation(1)
 
     def init_animations(self):
         """Load `.bin` animation file paths from `self.animations` directory or list."""
@@ -87,14 +101,17 @@ class Animations(BaseGame):
             with self._anim_lock:
                 self.anim_player.set_animation_path(self.animations[self.current_anim_index])
 
-    def cycle_animation(self):
+    def cycle_animation(self, direction: int = 1):
+        """Cycle to the next or previous animation in the list."""
+        if direction not in (-1, 1):
+            raise ValueError("Direction must be 1 (next) or -1 (previous).")
         if not getattr(self, "animations", None):
             self.init_animations()
         if not self.animations or getattr(self, "anim_player", None) is None:
             return
 
         with self._anim_lock:
-            self.current_anim_index = (getattr(self, "current_anim_index", -1) + 1) % len(self.animations)
+            self.current_anim_index = (getattr(self, "current_anim_index", -1) + direction) % len(self.animations)
             next_path = self.animations[self.current_anim_index]
             print(f"[AnimationsGame] Switching animation to: {next_path}")
             self.anim_player.set_animation_path(next_path)
@@ -103,12 +120,11 @@ class Animations(BaseGame):
         """Publish the current game state to MQTT."""
         publish_game_data_dump = {
             "game": "animations",
-            "state": self.game_state,
             "gpio_controls": {
                 "button_1": "previous game",
                 "button_2": "next game",
-                "button_3": "reset game",
-                "button_4": "start game",
+                "button_3": "previous animation",
+                "button_4": "next animation",
             },
         }
         self.publish_game_data_dump(publish_game_data_dump)

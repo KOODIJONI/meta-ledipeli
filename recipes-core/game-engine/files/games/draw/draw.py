@@ -81,12 +81,15 @@ class Draw(BaseGame):
                 if r or g or b:
                     self.set_led_pixel(x, y, r, g, b)
     def _clamp_coords(self, norm_x, norm_y):
-        x = int(norm_x * self.canvas_width)
-        y = int(norm_y * self.canvas_height)
-        x = max(0, min(self.canvas_width - 1, x))
-        y = max(0, min(self.canvas_height - 1, y))
-        return x, y
+        border = 0.1
+        usable_range = 1.0 - 2.0 * border
 
+        norm_x = min(max((norm_x - border) / usable_range, 0.0), 1.0)
+        norm_y = min(max((norm_y - border) / usable_range, 0.0), 1.0)
+
+        x = int(norm_x * (self.canvas_width - 1))
+        y = int(norm_y * (self.canvas_height - 1))
+        return x, y
     def handle_input(self, hand_state):
         pos = self.get_hand_position(hand_state, index=0)
         gest = self.get_hand_gesture(hand_state, index=0)
@@ -126,7 +129,7 @@ class Draw(BaseGame):
         self.draw_to_canvas()
 
     def draw_to_canvas(self):
-        if self.player_gesture != Gesture.CLOSED or self.player_x is None or self.player_y is None:
+        if self.player_gesture != Gesture.THUMBS_UP or self.player_x is None or self.player_y is None:
             self.prev_player_x = None
             self.prev_player_y = None
             return
@@ -223,7 +226,7 @@ class Draw(BaseGame):
                 "gesture": self.player_gesture.value,
             },
               "gesture_controls": {
-                Gesture.CLOSED.name: "draw",
+                Gesture.THUMBS_UP.name: "draw",
                 Gesture.VICTORY.name: "change color",
                 },
             "color": {
@@ -241,8 +244,8 @@ class Draw(BaseGame):
         })
 
     def _gradient_color(self, y: int) -> tuple[int, int, int]:
-        max_y = max(1, self.rows - 1)
-        hue = min(max(int(y) / max_y, 0.0), 1.0)
+        max_y = max(1, self.canvas_height - 1)
+        hue = min(max(y / max_y, 0.0), 1.0)
         r, g, b = colorsys.hsv_to_rgb(hue, 1.0, 1.0)
         return (int(r * 255), int(g * 255), int(b * 255))
 
