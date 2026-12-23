@@ -11,6 +11,8 @@ Spring 2026
 Information and Communication Technology
 Oulu University of Applied Sciences
 
+![Figure 3. The final product](figures/fig3.png)
+
 # ABSTRACT
 
 Oulu University of Applied Sciences
@@ -57,9 +59,7 @@ The starting point of the project was to build a sufficiently extensive whole in
 
 During the project the hardware, software and user interface of the device were designed and implemented. The result is a self-starting game device that recognizes the user's hand movements, runs games and shows their graphics on the LED matrix.
 
-![Figure 3. The final product](figures/fig3.png)
 
-*Figure 3. The final product*
 
 # 1 PROJECT IMPLEMENTATION
 
